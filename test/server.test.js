@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once, on } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import WebSocket from 'ws'
+import QRCode from 'qrcode'
+import { serve } from '../src/server.js'
+
+async function start(dbPath, urls = {}) {
+  const server = serve({dbPath, ...urls})
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const connections = []
+  async function connect(requestOrigin = origin) {
+    const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', {origin:requestOrigin})
+    connections.push(socket)
+    await once(socket, 'open')
+    const messages = on(socket, 'message')
+    let revision
+    return async function exchange(type, extra = {}) {
+      if (type) socket.send(JSON.stringify({type, revision, ...extra}))
+      const msg = JSON.parse((await messages.next()).value[0])
+      revision = msg.revision ?? revision
+      return msg
+    }
+  }
+  return { connect, origin, async close() {
+    for (const socket of connections) socket.terminate()
+    await new Promise(resolve => server.close(resolve))
+  } }
+}
+
+test('Two phones compete, only the host can judge, saved sessions survive restart', {timeout:8000}, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'mandarin-'))
+  const path = join(dir, 'game.sqlite')
+  let app = await start(path)
+  t.after(async () => { await app.close(); rmSync(dir,{recursive:true}) })
+  const host = await app.connect()
+  const {code, token, qr} = await host('create')
+  assert.match(qr, /^data:image\/png/)
+  const a = await app.connect(), b = await app.connect()
+  const player = await a('join',{code, name:'Ира'})
+  assert.notEqual(player.token, token)
+  await host()
+  await b('join',{code, name:'Юра'})
+  await host()
+  await a()
+  const board = await host('start')
+  await a()
+  await b()
+  assert.equal((await a('finish')).type, 'error')
+  await host('pick',{id:board.board[0].id})
+  const question = await a()
+  await b()
+  assert.ok(!JSON.stringify(question).includes('"answer"'))
+  const race = await Promise.all([a('buzz'), b('buzz')])
+  const winner = await host()
+  assert.equal(winner.phase, 'answering')
+  assert.ok(race.every(m => m.buzzer === winner.buzzer && !m.current.answer))
+  const slow = winner.buzzer === player.me ? b : a
+  assert.equal((await slow()).type,'error')
+  assert.equal((await a('judge',{correct:true})).type,'error')
+  const result = await host('judge',{correct:true})
+  assert.equal(result.players.filter(p => p.score > 0).length,1)
+  await app.close()
+  app = await start(path)
+  const resume = await app.connect()
+  assert.equal((await resume('resume',{code, token:player.me})).type,'expired')
+  const restored = await resume('resume',{code,token})
+  assert.deepEqual(restored.players, result.players)
+  assert.equal(restored.phase, 'result')
+  assert.equal((await fetch(app.origin + '/src/cards.js')).status,404)
+})
+
+test('QR uses the approved entry URL, unrelated origins are refused', async t => {
+  const urls = {publicUrl:'https://main.example/quiz/', alternateUrl:'https://play.example/'}
+  const app = await start(':memory:', urls)
+  t.after(() => app.close())
+  for (const url of Object.values(urls)) {
+    const host = await app.connect(new URL(url).origin)
+    const {code, qr} = await host('create')
+    assert.equal(qr, await QRCode.toDataURL(url + '?room=' + code,{margin:3,width:420}))
+  }
+  await assert.rejects(app.connect('https://unrelated.example'))
+})

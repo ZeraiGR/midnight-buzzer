@@ -1,0 +1,101 @@
+@font-face{font-family:Rubik;src:url(./rubik-cyrillic.woff2);font-weight:300 900;font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:Rubik;src:url(./rubik-latin.woff2);font-weight:300 900;font-display:swap}
+@font-face{font-family:Unbounded;src:url(./unbounded-cyrillic.woff2);font-weight:200 900;font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:Unbounded;src:url(./unbounded-latin.woff2);font-weight:200 900;font-display:swap}
+
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body {
+  margin:0;
+  min-height:100vh;
+  min-height:100svh;
+  color:#fff1ce;
+  background:url(./stars.svg),radial-gradient(ellipse at 68% 45%,#117b58,#074436 55%,#032a25);
+  font:400 clamp(1rem,1.5vw,1.85rem)/1.44 Rubik,system-ui,sans-serif;
+}
+header {
+  height:4rem;
+  padding:0 5vw;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.5em;
+  font-size:clamp(.84rem,1.4vw,1.5rem);
+}
+header b, h1, h2, nav button { font-family:Unbounded,sans-serif; line-height:1.16 }
+header b:before,#tag:not(:empty):before,#tag:not(:empty):after { content:'✦'; margin:0 .6em; color:#ffda69 }
+time { color:#ffda69; font-variant-numeric:tabular-nums; text-align:right; font-weight:550 }
+iframe { display:block; width:100%; height:calc(100dvh - 4rem); border:none }
+main,article { min-height:calc(100svh - 4rem); padding:3vh 6vw 6vh }
+main { display:grid; grid-template-columns:1fr 1fr; gap:5vw; align-content:center; align-items:center }
+h1,h2,p { margin:0; text-wrap:balance }
+.intro h1 {
+  font-size:5.1vw;
+  font-weight:900;
+  letter-spacing:-.03em;
+  transform:rotate(-4deg) skew(-7deg);
+  text-shadow:0 .045em #dfaa72,0 .11em #052d27;
+  margin-bottom:.62em;
+}
+em { color:#ffa135; text-shadow:0 .045em #cd541b,0 .11em #052d27; font-style:normal }
+.intro p { margin-bottom:.8em }
+.intro strong { color:#ffda69 }
+button {
+  background:#064335;
+  color:inherit;
+  font:inherit;
+  font-weight:600;
+  min-height:46px;
+  padding:.72em 1.15em;
+  border:1px solid #fff1cc8c;
+  border-radius:1em;
+  cursor:pointer;
+  transition:transform .15s;
+}
+button:hover:enabled { transform:translateY(-2px); filter:brightness(1.1); border-color:#fff1ce }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid white; outline-offset:4px }
+nav { display:grid; gap:1.1em }
+nav button {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:.9em;
+  min-height:4.15em;
+  text-align:left;
+  font-size:clamp(1.02rem,1.7vw,2.4rem);
+  border-radius:.85em;
+  background:linear-gradient(160deg,#1c7d57,#07523e);
+  box-shadow:0 .24em #032c24;
+}
+nav span { color:#ffda69; font-size:.8em; font-weight:750 }
+nav button:after { content:'›'; margin-left:auto; font:500 1.7em/1 Rubik,sans-serif }
+[data-game=mandarin],#next {
+  background:linear-gradient(#ffbd46,#ff8e27);
+  color:#342310;
+  border-color:#ffcf6a;
+  box-shadow:0 .22em #c65017;
+}
+[data-game=mandarin] span { color:#803408 }
+nav img { position:absolute; right:12%; width:23%; bottom:0; max-height:115%; pointer-events:none }
+section { grid-column:1/-1; text-align:center; overflow-wrap:anywhere }
+ol { width:fit-content; text-align:left; margin:1em auto 0 }
+article { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:1em; text-align:center; overflow-wrap:anywhere }
+#back { align-self:flex-start; font-size:.9em; border-radius:2em }
+#tag { color:#ffda69; font-weight:650; letter-spacing:.08em; text-transform:uppercase }
+#title { font-size:clamp(1.5rem,4vw,4.8rem) }
+#text,#solution { white-space:pre-line; max-width:42em; font-size:1.23em }
+#solution { color:#ffda69; font-weight:600 }
+#music,.actions { display:flex; align-items:center; justify-content:center; gap:.9em; flex-wrap:wrap; max-width:100% }
+#music { font-size:.84em }
+#file { font:inherit; max-width:100% }
+#feedback:not(:empty) { width:100% }
+@media (max-width:780px) {
+  main { grid-template-columns:1fr; gap:1.65rem; padding:1.25rem 5vw 2rem }
+  .intro h1 { font-size:min(10vw,3.8rem) }
+  nav { gap:.85rem }
+  nav button { padding:.64em .85em; min-height:3.85em; font-size:clamp(.91rem,3.8vw,1.25rem) }
+  header b:before { display:none }
+  #text,#solution { font-size:1.05em }
+  article { padding:1em 4vw 2em }
+}
