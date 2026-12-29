@@ -1,5 +1,5 @@
 import { generations, songs } from './rounds.js'
-import { enterContest, leaveRound, playClip, showMeme, silenceClip } from './media.js'
+import { enterContest, leaveRound, playClip, prepareMeme, showMeme, silenceClip } from './media.js'
 
 // Для другого домена замените адрес игры и задайте PARENT_ORIGIN на сервере.
 const game = new URL('./', location.href)
@@ -50,10 +50,11 @@ const rules = {
   songs: ['Угадай песню по описанию', 'Ведущий читает описание. Угадайте название, откройте ответ и спойте вместе! Для отрывка выберите на устройстве свою запись песни. Файл остаётся в браузере.', 'Поехали!']
 }
 let mode, index
-let audio, objectUrl, stopTimer
+let audio, objectUrl, stopTimer, preloadTimer
 
 function stopMusic() {
   leaveRound()
+  clearTimeout(preloadTimer)
   clearTimeout(stopTimer)
   audio?.pause()
   if (objectUrl) URL.revokeObjectURL(objectUrl)
@@ -89,6 +90,8 @@ function showRound() {
     el('tag').textContent = 'Передайте шляпу ведущему'
     el('text').textContent = 'Вытяните записку и прочитайте её вслух. После догадок автор признаётся и рассказывает подробности. Повторяйте, пока шляпа не опустеет.'
   } else if (mode === 'generations') {
+    // Let the previous clip fade out before reusing the video element.
+    preloadTimer = setTimeout(() => prepareMeme(index), 150)
     const [word, hint, answer] = generations[index]
     el('tag').textContent += index % 2 ? ' · Молодые' : ' · Вечно молодые'
     el('title').textContent = word
@@ -122,7 +125,10 @@ el('reveal').onclick = () => {
   el('solution').hidden = false
   el('reveal').hidden = true
   el('music').hidden = mode !== 'songs'
-  if (mode === 'generations') showMeme(index)
+  if (mode === 'generations') {
+    clearTimeout(preloadTimer)
+    showMeme(index)
+  }
 }
 
 el('file').onchange = () => {

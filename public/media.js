@@ -206,16 +206,22 @@ function replay() {
     el('meme-error').textContent = 'Нажмите «Ещё раз» или выберите другое видео.'
   })
 }
+export function prepareMeme(index) {
+  const src = replacements.get(index) || './memes/' + String(index+1).padStart(2,'0') + '.mp4'
+  if (video.getAttribute('src') !== src || video.error) video.src = src
+}
+
 export function showMeme(index) {
   selected = index
   el('meme').hidden = false
   document.body.classList.add('has-meme')
   el('meme-reset').hidden = !replacements.has(index)
-  video.src = replacements.get(index) || './memes/' + String(index+1).padStart(2,'0') + '.mp4'
+  prepareMeme(index)
   video.onloadeddata = () => {
     if (el('meme').hidden) return
     el('meme').scrollIntoView({block:'nearest',behavior:'instant'})
   }
+  if (video.readyState >= 2) video.onloadeddata()
   video.onerror = () => {
     finishClip(video)
     el('meme-error').textContent = 'Не удалось открыть ролик. Попробуйте другое видео.'
