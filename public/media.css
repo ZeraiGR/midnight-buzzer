@@ -1,0 +1,43 @@
+#media-panel { position:absolute; width:0; height:0 }
+#player {
+  position:fixed; margin:auto; padding:clamp(16px,3vw,30px);
+  width:min(92vw,510px); max-width:92vw; max-height:90dvh;
+  border:1px solid #ffdc8d85; border-radius:24px;
+  background:linear-gradient(160deg,#15435c,#092138);
+  box-shadow:0 12px 60px #031225a8; font:500 17px/1.35 Rubik,system-ui,sans-serif;
+  color:#fff6dd; overscroll-behavior:contain;
+}
+#player::backdrop { background:#01112db8; backdrop-filter:blur(8px) }
+#player button, .meme-actions button, .choose-meme, .choose-music {
+  background:#ffffff0d; color:inherit; border:1px solid #cfefff47;
+  box-shadow:none; border-radius:1em; padding:.54em .9em;
+  font:inherit; cursor:pointer; transition:background .15s;
+}
+#player button:hover, .meme-actions button:hover, .choose-meme:hover { background:#ffffff22 }
+.player-top,.player-controls,.volume,.meme-actions { display:flex; gap:.65em; align-items:center; justify-content:space-between }
+#player h2 { font-size:clamp(17px,4vw,23px) }
+#player #close-player { padding:2px; width:40px; height:40px; font-size:24px; flex:none }
+#track-name { color:#ffe19b; margin:1em 0; font-size:1.15em; overflow-wrap:anywhere; text-align:center }
+.player-controls { justify-content:center; margin-bottom:1em }
+#player #play-track,.choose-music { background:linear-gradient(135deg,#ffd968,#ff973d); color:#31200c; font-weight:700; border:0 }
+#player #play-track { min-width:7em }
+.volume { display:grid; grid-template-columns: 39% 1fr; margin:.25em 0; font-size:.94em }
+.volume input { width:100%; min-width:0; height:30px; accent-color:#ffb733; cursor:pointer }
+#queue { margin:.75em 0; padding:5px 0; max-height:24vh; overflow-y:auto; border-block:1px solid #fff3 }
+#queue button { width:100%; border:0; border-radius:9px; text-align:left; font-size:.92em; background:transparent; overflow-wrap:anywhere; display:block }
+#queue [aria-current=true] { color:#ffdd7d; background:#eeb64920 }
+.choose-music, .choose-meme { position:relative; overflow:hidden; display:block; text-align:center }
+.choose-music input,.choose-meme input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
+.choose-music:focus-within,.choose-meme:focus-within { outline:3px solid white; outline-offset:3px }
+.player-note,#player-feedback,#meme-error { margin:.65em 0 0; font-weight:400; font-size:.84em }
+#player-feedback:empty,#meme-error:empty { display:none }
+#player #originals { margin-top:.5em; font-size:.88em }
+#meme { width:min(100%,95vh,960px) }
+#meme video { display:block; width:100%; aspect-ratio:16/9; border-radius:1em; background:#061838; box-shadow:0 .4em 1em #020d233b }
+#meme video:not(.visible) { opacity:0 }
+#meme video.visible { transition:opacity .18s ease-out }
+.meme-actions { justify-content:center; flex-wrap:wrap; padding:.55em 0; font-size:max(.76em,14px) }
+.meme-actions button,.choose-meme { padding:.45em .92em; background:#132b4e; min-height:36px }
+.credits { color:#fff6dd; background:#0b283e; max-width:42em; padding:6vw; margin:auto; font:1.2rem/1.6 system-ui }
+.credits a { color:#ffdc88 }
+@media(max-width:500px) { #player { font-size:16px } .volume { grid-template-columns:42% 1fr } }

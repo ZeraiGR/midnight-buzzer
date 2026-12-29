@@ -33,6 +33,28 @@ async function start(dbPath, urls = {}) {
   } }
 }
 
+test('Music and video support seeking and reject unsatisfiable ranges', async t => {
+  const app = await start()
+  t.after(() => app.close())
+  for (const [file, type] of [['/music/track-1.mp3','audio/mpeg'], ['/memes/01.mp4','video/mp4']]) {
+    const url = app.origin + file
+    const head = await fetch(url, {method:'HEAD'})
+    assert.equal(head.headers.get('content-type'), type)
+    assert.equal(head.headers.get('accept-ranges'), 'bytes')
+    const size = Number(head.headers.get('content-length'))
+    assert.ok(size > 100)
+    for (const [range, start] of [['0-15',0], ['-16',size-16], [size-16 + '-',size-16]]) {
+      const part = await fetch(url, {headers:{Range:'bytes=' + range}})
+      assert.equal(part.status, 206)
+      assert.equal(part.headers.get('content-range'), `bytes ${start}-${start+15}/${size}`)
+      assert.equal((await part.arrayBuffer()).byteLength, 16)
+    }
+    const invalid = await fetch(url, {headers:{Range:'bytes=' + size + '-'}})
+    assert.equal(invalid.status, 416)
+    assert.equal(invalid.headers.get('content-range'), 'bytes */' + size)
+  }
+})
+
 test('Two phones compete, only the host can judge, saved sessions survive restart', {timeout:8000}, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'mandarin-'))
   const path = join(dir, 'game.sqlite')

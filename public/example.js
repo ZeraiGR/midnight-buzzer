@@ -1,4 +1,5 @@
 import { generations, songs } from './rounds.js'
+import { enterContest, leaveRound, playClip, showMeme, silenceClip } from './media.js'
 
 // Для другого домена замените адрес игры и задайте PARENT_ORIGIN на сервере.
 const game = new URL('./', location.href)
@@ -18,6 +19,7 @@ tick()
 setInterval(tick, 1000)
 
 menu.querySelector('[data-game="mandarin"]').onclick = () => {
+  enterContest('mandarin')
   menu.hidden = true
   frame.hidden = false
   frame.src = game.href
@@ -33,6 +35,7 @@ window.addEventListener('message', ({origin, source, data}) => {
     }))
   }
   if (data.type === 'mandarin.left') {
+    document.body.dataset.scene = 'menu'
     frame.hidden = true
     frame.removeAttribute('src')
     menu.hidden = false
@@ -50,6 +53,7 @@ let mode, index
 let audio, objectUrl, stopTimer
 
 function stopMusic() {
+  leaveRound()
   clearTimeout(stopTimer)
   audio?.pause()
   if (objectUrl) URL.revokeObjectURL(objectUrl)
@@ -63,6 +67,7 @@ function stopMusic() {
 
 function back() {
   stopMusic()
+  document.body.dataset.scene = 'menu'
   stage.hidden = true
   menu.hidden = false
 }
@@ -106,6 +111,7 @@ for (const button of menu.querySelectorAll('[data-game]')) {
     menu.hidden = true
     stage.hidden = false
     mode = button.dataset.game
+    enterContest(mode)
     index = -1
     showRound()
   }
@@ -116,6 +122,7 @@ el('reveal').onclick = () => {
   el('solution').hidden = false
   el('reveal').hidden = true
   el('music').hidden = mode !== 'songs'
+  if (mode === 'generations') showMeme(index)
 }
 
 el('file').onchange = () => {
@@ -139,7 +146,7 @@ el('file').onchange = () => {
     if (clip !== audio || clip.paused) return
     clearTimeout(stopTimer)
     const remaining = start + 30 - clip.currentTime
-    if (remaining <= 0) clip.pause()
+    if (remaining <= 0) silenceClip()
     else stopTimer = setTimeout(checkEnd, Math.max(10, remaining * 1000))
   }
   clip.onplaying = () => {
@@ -153,9 +160,8 @@ el('file').onchange = () => {
   }
   clip.ontimeupdate = checkEnd
   el('play').onclick = () => {
-    if (!clip.paused) { clip.pause(); return }
-    clip.currentTime = start
-    clip.play().catch(() => {
+    if (!clip.paused) { silenceClip(); return }
+    playClip(clip, start, () => {
       if (clip === audio) el('feedback').textContent = 'Воспроизведение недоступно. Проверьте файл.'
     })
   }

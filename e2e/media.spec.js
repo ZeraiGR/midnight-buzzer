@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test'
+
+// Mono PCM silence. Different lengths let us verify which file Chrome is playing.
+function silence(name, seconds) {
+  const size = seconds * 8000
+  const buffer = Buffer.alloc(44 + size, 128)
+  buffer.write('RIFF', 0)
+  buffer.writeUInt32LE(36 + size, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(1, 22)
+  buffer.writeUInt32LE(8000, 24)
+  buffer.writeUInt32LE(8000, 28)
+  buffer.writeUInt16LE(1, 32)
+  buffer.writeUInt16LE(8, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(size, 40)
+  return { name, mimeType: 'audio/wav', buffer }
+}
+
+async function playing(media) {
+  await expect.poll(() => media.evaluate(el => !el.paused && el.currentTime > 0)).toBe(true)
+}
+
+async function finish(media) {
+  // Let the browser dispatch a real ended event without waiting for the whole clip.
+  await media.evaluate(el => { el.currentTime = Math.max(0, el.duration - 0.15) })
+}
+
+test.use({ viewport: { width: 375, height: 720 } })
+
+test('Menu is quiet, local playlist fits a phone and advances without an upload', async ({ page }) => {
+  const uploads = []
+  page.on('request', request => {
+    if (['POST', 'PUT', 'PATCH'].includes(request.method())) uploads.push(request.url())
+  })
+  await page.goto('/example.html')
+  const track = page.locator('#background-track')
+  const player = page.locator('dialog#player')
+  await expect(track).toHaveJSProperty('paused', true)
+  await page.click('#open-player')
+  await expect(player).toBeVisible()
+  await expect(track).toHaveJSProperty('paused', true)
+  await page.setInputFiles('#playlist-files', [silence('first.wav', 12), silence('second.wav', 30)])
+  await playing(track)
+  await expect(track).toHaveJSProperty('duration', 12)
+  const first = await track.evaluate(el => el.currentSrc)
+  expect(first).toMatch(/^blob:/)
+  await expect.poll(() => player.evaluate(dialog => {
+    const box = dialog.getBoundingClientRect()
+    return box.left >= 0 && box.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth &&
+      document.documentElement.scrollWidth <= innerWidth
+  })).toBe(true)
+  await page.click('#close-player')
+  await expect(player).toBeHidden()
+  await page.click('#toggle-music')
+  await expect(track).toHaveJSProperty('paused', true)
+  await page.click('#toggle-music')
+  await playing(track)
+  await finish(track)
+  await expect(track).toHaveJSProperty('duration', 30)
+  await playing(track)
+  const second = await track.evaluate(el => el.currentSrc)
+  expect(second).toMatch(/^blob:/)
+  expect(second).not.toBe(first)
+  expect(uploads).toEqual([])
+})
+
+test('Reveal plays the meme, background continues after it ends, replay and navigation stop cleanly', async ({ page }) => {
+  await page.addInitScript(() => {
+    const createGain = AudioContext.prototype.createGain
+    const channels = []
+    AudioContext.prototype.createGain = function () {
+      const node = createGain.call(this)
+      channels.push(node)
+      return node
+    }
+    // The second gain controls ducking independently of the volume slider.
+    document.addEventListener('playing', event => {
+      if (event.target.tagName === 'VIDEO') window.atStart = channels[1].gain.value
+    }, true)
+    document.addEventListener('ended', event => {
+      if (event.target.tagName !== 'VIDEO') return
+      setTimeout(() => { window.recovering = channels[1].gain.value }, 220)
+      window.background = channels[1].gain
+    }, true)
+  })
+  await page.goto('/example.html')
+  await page.click('#open-player')
+  await page.setInputFiles('#playlist-files', silence('background.wav', 60))
+  const track = page.locator('#background-track')
+  await playing(track)
+  await page.click('#close-player')
+  await page.click('[data-game=generations]')
+  await page.click('#next')
+  const meme = page.locator('#meme')
+  const video = meme.locator('video')
+  await expect(meme).toBeHidden()
+  const before = await track.evaluate(el => el.currentTime)
+  await page.click('#reveal')
+  await expect(video).toBeVisible()
+  await playing(video)
+  const first = await video.evaluate(el => el.currentSrc)
+  expect(await page.evaluate(() => window.atStart)).toBeLessThan(0.15)
+  await finish(video)
+  await expect(video).toHaveJSProperty('ended', true)
+  await page.waitForFunction(() => window.recovering !== undefined)
+  const recovering = await page.evaluate(() => window.recovering)
+  expect(recovering).toBeGreaterThan(0.1)
+  expect(recovering).toBeLessThan(0.7)
+  await page.waitForFunction(() => window.background.value > 0.99)
+  await expect.poll(() => track.evaluate(el => el.paused ? 0 : el.currentTime)).toBeGreaterThan(before)
+  await page.click('#meme-replay')
+  await playing(video)
+  await expect(video).toHaveJSProperty('currentSrc', first)
+
+  // Keep the original media element so removing its DOM node alone cannot pass the test.
+  const replay = await video.elementHandle()
+  await page.click('#next')
+  await expect(meme).toBeHidden()
+  await expect.poll(() => replay.evaluate(el => el.paused)).toBe(true)
+  await page.click('#reveal')
+  await playing(video)
+  const second = await video.elementHandle()
+  await page.click('#back')
+  await expect(meme).toBeHidden()
+  await expect.poll(() => second.evaluate(el => el.paused)).toBe(true)
+  await playing(track)
+})

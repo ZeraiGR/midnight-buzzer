@@ -7,13 +7,35 @@
   <title>Новогодний вечер · Семейное шоу</title>
   <link rel="icon" href="./mandarin.svg">
   <link rel="stylesheet" href="./example.css">
+  <link rel="stylesheet" href="./media.css">
+  <script type="module" src="./winter.js"></script>
   <script type="module" src="./example.js"></script>
 </head>
-<body>
-  <header><b>Семейное шоу</b><time></time></header>
+<body data-scene="menu">
+  <div class="winter" aria-hidden="true">
+    <img class="forest" src="./forest.svg" alt="">
+    <img class="spruce" src="./spruce.svg" alt="">
+    <img class="sleigh" src="./sleigh.svg" alt="">
+    <canvas id="snow"></canvas>
+  </div>
+  <header>
+    <b>Семейное шоу</b>
+    <time></time>
+    <div class="controls">
+      <button id="open-player">Музыка</button>
+      <button id="toggle-music" aria-label="Включить музыку">▶</button>
+    </div>
+  </header>
+  <div id="media-panel"></div>
   <main>
     <div class="intro">
-      <h1>Новогодний<br><em>вечер!</em></h1>
+      <div class="headline">
+        <h1>Новогодний<br><em>вечер!</em></h1>
+        <div class="cameo">
+          <img id="portrait" src="./portrait.png" alt="Владимир Путин">
+          <a href="./credits.html" target="_blank" rel="noopener">Фото · kremlin.ru</a>
+        </div>
+      </div>
       <p>Сегодня выясним, кто самый хитрый, кто самый музыкальный и кто вообще в курсе, что происходит.</p>
       <p>Впереди 4 конкурса, неожиданные сюрпризы и возможность официально поспорить с родственниками.</p>
       <strong>Проигрывать можно. Скучать запрещено!</strong>
@@ -32,6 +54,7 @@
     <h1 id="title"></h1>
     <p id="text"></p>
     <p id="solution" hidden></p>
+    <div id="meme" hidden></div>
     <div id="music" hidden>
       <label for="file">Выбрать аудиофайл</label>
       <input id="file" type="file" accept="audio/*">

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 640">
+  <defs>
+    <linearGradient id="needles" x2=".28" y2="1">
+      <stop stop-color="#35e4b7"/><stop offset=".6" stop-color="#009475"/><stop offset="1" stop-color="#003a38"/>
+    </linearGradient>
+    <linearGradient id="snow" x2=".3" y2="1">
+      <stop stop-color="#fffdec"/><stop offset=".7" stop-color="#d5faff"/><stop offset="1" stop-color="#83cee1"/>
+    </linearGradient>
+    <radialGradient id="red" cx=".28" cy=".2" r=".79"><stop stop-color="#fff8d6"/><stop offset=".18" stop-color="#ff8678"/><stop offset=".5" stop-color="#ff3837"/><stop offset="1" stop-color="#9d1727"/></radialGradient>
+    <radialGradient id="gold" cx=".3" cy=".2" r=".79"><stop stop-color="#fffadc"/><stop offset=".25" stop-color="#ffde55"/><stop offset="1" stop-color="#ec7c13"/></radialGradient>
+    <radialGradient id="light"><stop stop-color="#fffad6"/><stop offset=".45" stop-color="#ffc931" stop-opacity=".5"/><stop offset="1" stop-color="#ffa238" stop-opacity="0"/></radialGradient>
+    <g id="branch">
+      <path d="M0 -183L-159 -39L-120 -44L-172 -3Q-155 6 -113 -6L-128 15L-75 -1L-88 20Q-39 17 -18 3L0 30L15 10Q50 22 88 17L72 -4L122 16L113 -4L165 7L139 -14L173 -17L119 -52L140 -52Z" fill="url(#needles)"/>
+      <path d="M-145 -26L-107 -43L-126 -18L-85 -41L-65 -43L-46 -73L-64 -25L-30 -48L-28 -27L0 -47L30 -18L26 -49L59 -24L52 -49L96 -22L89 -42L136 -32L70 -108L-45 -100Z" fill="#35ceb3" opacity=".58"/>
+      <path d="M-154 -36Q-157 -46 -130 -67Q-108 -103 -83 -99Q-74 -124 -45 -126L0 -164L63 -109Q101 -110 107 -84Q121 -85 142 -58Q163 -37 125 -45Q105 -26 94 -48Q65 -43 65 -61Q41 -58 31 -48Q18 -49 12 -58Q-2 -37 -15 -63Q-54 -38 -80 -57Q-90 -28 -115 -42Q-140 -12 -154 -36" fill="url(#snow)"/>
+    </g>
+    <g id="ball">
+      <path d="M-5 -14H5V-21H-5" fill="#ffe071"/>
+      <circle r="16" stroke="#ffe697" stroke-width="1.5"/>
+      <circle cx="-6" cy="-7" r="3" fill="white"/>
+    </g>
+  </defs>
+  <ellipse cx="180" cy="606" rx="162" ry="20" fill="#235976" opacity=".52"/>
+  <rect x="162" y="506" width="36" height="100" fill="#713829"/>
+  <use xlink:href="#branch" transform="translate(180 552)"/>
+  <use xlink:href="#branch" transform="translate(180 459) scale(.91)"/>
+  <use xlink:href="#branch" transform="translate(180 373) scale(.76)"/>
+  <use xlink:href="#branch" transform="translate(180 292) scale(.64)"/>
+  <use xlink:href="#branch" transform="translate(180 219) scale(.51 .62)"/>
+  <use xlink:href="#branch" transform="translate(180 150) scale(.32 .52)"/>
+  <g stroke="#ffce4d" stroke-width="3" fill="none" opacity=".95">
+    <path d="M135 141Q190 200 245 192M241 191Q198 256 96 264M92 264Q125 343 293 338M293 338Q223 432 48 419M48 419Q93 540 336 517"/>
+  </g>
+  <g fill="url(#red)">
+    <use xlink:href="#ball" transform="translate(165 135) scale(.65)"/>
+    <use xlink:href="#ball" x="146" y="218"/>
+    <use xlink:href="#ball" transform="translate(245 266) scale(.76)"/>
+    <use xlink:href="#ball" x="159" y="364"/>
+    <use xlink:href="#ball" x="282" y="436"/>
+    <use xlink:href="#ball" x="98" y="532"/>
+    <use xlink:href="#ball" x="215" y="547"/>
+  </g>
+  <g fill="url(#gold)">
+    <use xlink:href="#ball" x="218" y="221"/>
+    <use xlink:href="#ball" x="183" y="293"/>
+    <use xlink:href="#ball" x="88" y="362"/>
+    <use xlink:href="#ball" x="248" y="376"/>
+    <use xlink:href="#ball" x="165" y="458"/>
+    <use xlink:href="#ball" x="68" y="452"/>
+    <use xlink:href="#ball" x="293" y="543"/>
+  </g>
+  <circle cx="180" cy="61" r="86" fill="url(#light)"/>
+  <path d="M180 11L193 44L231 48L203 72L211 107L180 88L148 107L156 72L128 48L166 44Z" fill="#ffc545" stroke="#fff9b4" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M180 16V60L194 45L225 49L180 60L207 102L180 85L180 60L152 102L158 72L180 60L136 49L167 46Z" fill="#fff5a6"/>
+</svg>

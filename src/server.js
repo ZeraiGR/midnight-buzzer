@@ -1,7 +1,8 @@
 import { createServer } from 'node:http'
 import { randomInt, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { readFileSync, readdirSync } from 'node:fs'
+import { createReadStream, readdirSync, statSync } from 'node:fs'
+import { pipeline } from 'node:stream'
 import { extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
@@ -9,7 +10,22 @@ import QRCode from 'qrcode'
 import { createGame, apply, view } from './game.js'
 
 const ttl = 12 * 60 * 60 * 1000
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png' }
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg' }
+
+function sendFile(req, res, { file, size, type }) {
+  res.setHeader('Content-Type', type)
+  res.setHeader('Accept-Ranges', 'bytes')
+  let start = 0, end = size - 1
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
+  if (range && (range[1] || range[2])) {
+    start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+    if (range[1] && range[2]) end = Math.min(end, Number(range[2]))
+    if (start > end) return res.writeHead(416, {'Content-Range':'bytes */' + size}).end()
+    res.writeHead(206, {'Content-Range':`bytes ${start}-${end}/${size}`, 'Content-Length':end - start + 1})
+  } else res.setHeader('Content-Length', size)
+  if (!size || req.method === 'HEAD') return res.end()
+  pipeline(createReadStream(file, {start, end}), res, () => {})
+}
 
 export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrigin, release = 'local' } = {}) {
   const db = new DatabaseSync(dbPath)
@@ -24,10 +40,13 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
   const dir = new URL('../public/', import.meta.url)
   const files = new Map()
   for (const name of readdirSync(dir, {recursive:true})) {
-    if (types[extname(name)]) files.set('/' + name, readFileSync(new URL(name, dir)))
+    const type = types[extname(name)]
+    if (!type) continue
+    const file = new URL(name, dir)
+    files.set('/' + name, { file, type, size:statSync(file).size })
   }
   const server = createServer((req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Cache-Control', /\.(mp3|mp4|woff2|png)$/.test(req.url) ? 'public, max-age=3600' : 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self' " + parent)
@@ -38,8 +57,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     }
     const asset = path === '/' ? '/index.html' : path
     if (!files.has(asset)) return res.writeHead(404).end()
-    res.setHeader('Content-Type', types[extname(asset)])
-    res.end(files.get(asset))
+    sendFile(req, res, files.get(asset))
   })
   const sockets = new WebSocketServer({noServer:true, maxPayload:2048})
   server.on('upgrade', (req, stream, head) => {

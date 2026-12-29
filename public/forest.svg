@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 380" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#ace4f0"/><stop offset="1" stop-color="#4872a4"/>
+    </linearGradient>
+    <linearGradient id="snow" x2=".2" y2="1">
+      <stop stop-color="#f8ffff"/><stop offset="1" stop-color="#92cff1"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ffbf3b" stop-opacity=".85"/><stop offset="1" stop-color="#ff9220" stop-opacity="0"/>
+    </radialGradient>
+    <path id="pine" d="M0 0L-14 40L-5 36L-24 69L-12 64L-34 96L-16 90L-43 126L-12 120L-49 160L-4 148V166H4V149L46 160L19 121L43 129L16 86L32 96L13 65L21 70L8 37L15 41Z"/>
+    <g id="wood">
+      <use xlink:href="#pine" transform="translate(0 53) scale(.8)"/>
+      <use xlink:href="#pine" transform="translate(36 33) scale(.88)"/>
+      <use xlink:href="#pine" transform="translate(75 -5) scale(1.2)"/>
+      <use xlink:href="#pine" transform="translate(117 47) scale(.9)"/>
+      <use xlink:href="#pine" transform="translate(152 16) scale(1.08)"/>
+      <use xlink:href="#pine" transform="translate(188 54) scale(.84)"/>
+      <use xlink:href="#pine" transform="translate(219 5) scale(1.1)"/>
+      <use xlink:href="#pine" transform="translate(258 45) scale(.93)"/>
+      <use xlink:href="#pine" transform="translate(284 71) scale(.75)"/>
+    </g>
+    <g id="fir">
+      <use xlink:href="#pine" fill="#062c43"/>
+      <path d="M0 0L-13 39L-3 32L-5 44L9 32ZM-6 39L-25 69L-14 67L-12 61L-3 65L4 57L14 62L6 47L-5 52ZM-9 68L-35 96L-21 94L-13 87L-7 92L4 80L16 85L6 70L-7 78ZM-12 93L-43 126L-30 123L-17 115L-11 119L-1 110L12 115L23 111L5 96L-4 104ZM-13 120L-50 160L-32 157L-25 149L-11 153L1 140L9 148L27 147L12 128L-3 134Z" fill="#88d4ed"/>
+      <path d="M1 0L8 41L16 40M9 49L22 69L24 69M15 71L31 95L35 95M19 93L40 126L44 127M20 124L43 158L48 160" fill="#5394ba"/>
+    </g>
+    <g id="window">
+      <circle r="26" fill="url(#light)"/>
+      <rect x="-7" y="-10" width="14" height="20" rx="2" fill="#fff492"/>
+      <path d="M-7 0H7M0 -10V10" stroke="#ad4722" stroke-width="2"/>
+    </g>
+    <g id="cabin">
+      <path d="M-53 53V3L-15 -37L54 0V57Z" fill="#a03e2d"/>
+      <path d="M20 53V0H54V57Z" fill="#693041"/>
+      <rect x="22" y="-44" width="11" height="25" fill="#974334"/>
+      <path d="M-19 -41L29 5L66 8L24 -41Z" fill="#77bde1"/>
+      <path d="M-62 6L-19 -41L24 -41L63 4L54 4L24 -28L8 -28L29 5L16 5L-19 -30L-52 7Z" fill="#f3ffff"/>
+      <path d="M-59 8L-19 -36L23 5L63 6M22 -45H34" fill="none" stroke="#fff9df" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <use xlink:href="#window" x="-35" y="24"/>
+      <use xlink:href="#window" x="0" y="24"/>
+      <use xlink:href="#window" x="37" y="24"/>
+      <use xlink:href="#window" transform="translate(-18 -8) scale(.6)"/>
+      <path d="M-70 58Q-60 39 -33 46Q-12 41 13 47Q47 40 77 58Z" fill="url(#snow)"/>
+    </g>
+  </defs>
+  <g fill="#3281a1" opacity=".52">
+    <use xlink:href="#wood" transform="translate(80 101)"/>
+    <use xlink:href="#wood" transform="translate(365 166) scale(.92)"/>
+    <use xlink:href="#wood" transform="translate(640 200) scale(.86)"/>
+    <use xlink:href="#wood" transform="translate(882 170)"/>
+    <use xlink:href="#wood" transform="translate(1160 119)"/>
+    <use xlink:href="#wood" transform="translate(1440 51) scale(1.2)"/>
+  </g>
+  <g fill="#104761">
+    <use xlink:href="#wood" transform="translate(0 102) scale(1.3)"/>
+    <use xlink:href="#wood" transform="translate(325 206) scale(.9)"/>
+    <use xlink:href="#wood" transform="translate(578 243) scale(.7)"/>
+    <use xlink:href="#wood" transform="translate(780 223) scale(.9)"/>
+    <use xlink:href="#wood" transform="translate(1040 209) scale(.9)"/>
+    <use xlink:href="#wood" transform="translate(1260 79) scale(1.3)"/>
+  </g>
+  <path d="M0 210Q270 251 556 289T1130 284Q1430 205 1600 234V380H0Z" fill="url(#ice)"/>
+  <use xlink:href="#fir" transform="translate(343 131)"/>
+  <use xlink:href="#fir" transform="translate(410 188) scale(.7)"/>
+  <use xlink:href="#cabin" transform="translate(522 257) scale(.8)"/>
+  <use xlink:href="#fir" transform="translate(621 193) scale(.77)"/>
+  <use xlink:href="#fir" transform="translate(665 225) scale(.6)"/>
+  <use xlink:href="#cabin" transform="translate(1031 277) scale(.53)"/>
+  <use xlink:href="#cabin" transform="translate(1126 250) scale(.91)"/>
+  <use xlink:href="#fir" transform="translate(1197 143)"/>
+  <use xlink:href="#fir" transform="translate(1252 179) scale(.8)"/>
+  <use xlink:href="#fir" transform="translate(1435 123)"/>
+  <use xlink:href="#fir" transform="translate(1516 61) scale(1.45)"/>
+  <path d="M0 237Q251 250 510 298T1000 297T1600 237V380H0Z" fill="url(#snow)"/>
+  <use xlink:href="#fir" transform="translate(1563 -15) scale(2.2)"/>
+  <path d="M0 320Q448 244 814 332T1600 306V380H0Z" fill="url(#ice)"/>
+  <path d="M0 318Q370 261 745 327Q450 312 320 380H0Z" fill="url(#snow)"/>
+  <path d="M655 380Q1226 267 1600 347V380Z" fill="url(#snow)"/>
+  <g stroke="#fff7d9" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M470 336h12m-6 -6v12M1036 347h13m-7 -7v14M1387 313h12m-6 -6v12M840 317h7m-3 -4v8"/>
+  </g>
+</svg>
