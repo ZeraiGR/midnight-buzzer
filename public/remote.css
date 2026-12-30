@@ -30,7 +30,8 @@ button.main,#speak { background:linear-gradient(#ffda79,#ffac42); font-weight:70
 #actions .quiet, #leave { background:transparent; color:#b0d7d4; font-size:.92em; min-height:46px; order:3 }
 #actions .contest { background:#14675a; text-align:left; padding-inline:1em }
 #actions .contest::after { content:'›'; float:right; color:#ffcf61 }
-#actions .contest:last-child { background:#a64716 }
+#actions .contest[data-id=mandarin] { background:#a64716 }
+#actions button:is([data-id=fullscreen],[data-id=windowed]) { color:#ffe09a; background:#0b3039 }
 label { justify-content:space-between; font-size:.92rem; min-height:46px }
 input { width:52%; accent-color:#ffbd53; min-height:38px; margin:0 }
 #track { font-size:.92em; color:#bfdcd9 }

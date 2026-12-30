@@ -1,6 +1,29 @@
 import { expect, test } from '@playwright/test'
 import { connectMixer } from '../mac/mixer.mjs'
 import { stubHints } from './hint-player.js'
+import { importHints } from '../mac/import-hints.mjs'
+import { copyFile, mkdir } from 'node:fs/promises'
+
+test('Desktop imports an MP4 for a word without a network player and remembers reset', async ({page,baseURL}, info) => {
+  const folder = info.outputPath('hints')
+  await mkdir(folder,{recursive:true})
+  await copyFile('public/memes/15.mp4',folder+'/01.mp4')
+  const requests = []
+  page.on('request',req => requests.push(req.url()))
+  await importHints(page,baseURL,folder,['Краш'])
+  await page.goto('/example.html')
+  await page.click('[data-game=generations]')
+  await page.click('#next')
+  await expect.poll(() => page.locator('#meme video').evaluate(v => v.currentTime)).toBeGreaterThan(0)
+  expect(requests.some(url => url.includes('youtube'))).toBe(false)
+  await page.evaluate(async () => (await import('/media.js')).setVideoEditor(true))
+  await page.click('#meme-reset')
+  await expect(page.locator('#meme-storage')).toHaveText('Локальная копия удалена.')
+  await stubHints(page)
+  await importHints(page,baseURL,folder,['Краш'])
+  await page.goto('/example.html#word=1')
+  await expect(page.locator('#youtube-hint')).toBeVisible()
+})
 
 test('Mac fades the background tab before a clip and restores it on stop and close', async ({page,context,baseURL}) => {
   const music = await context.newPage()

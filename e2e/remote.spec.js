@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { stubHints } from './hint-player.js'
+import { connectFullscreen } from '../mac/fullscreen.mjs'
 
 test.beforeEach(async ({page}) => stubHints(page))
 
@@ -21,6 +22,29 @@ async function pair(page, phone, manual = false) {
   expect(new URL(phone.url()).hash).toBe('')
   return url
 }
+
+test('Fullscreen follows the TV, desktop and remote without resetting the word', async ({page,browser,baseURL}) => {
+  const phone = await browser.newPage({viewport:{width:360,height:720}})
+  await connectFullscreen(page.context(),baseURL)
+  await page.goto('/example.html')
+  await page.click('#fullscreen')
+  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed','true')
+  await page.evaluate(() => document.exitFullscreen())
+  await pair(page,phone)
+  await phone.click('[data-id=generations]')
+  await phone.click('[data-id=next]')
+  await expect(page.locator('#title')).toHaveText('Краш')
+  await page.bringToFront()
+  await phone.click('[data-id=fullscreen]')
+  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed','true')
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
+  expect(await phone.evaluate(() => !!document.fullscreenElement)).toBe(false)
+  await phone.click('[data-id=windowed]')
+  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed','false')
+  await expect(page.locator('#title')).toHaveText('Краш')
+  await expect(page.locator('#solution')).toBeHidden()
+  await phone.close()
+})
 
 test('Only the remote warns about missing recordings before the reveal', async ({page,browser}) => {
   const phone = await browser.newPage()

@@ -1,5 +1,33 @@
 import { remoteLink } from './remote-link.js'
 
+function installFullscreen() {
+  if (!document.fullscreenEnabled || window !== top) return
+  const button = document.createElement('button')
+  button.id = 'fullscreen'
+  button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>
+    <path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
+  </svg>`
+  document.querySelector('header .controls,header nav').prepend(button)
+  const update = () => {
+    const active = !!document.fullscreenElement
+    button.title = active ? 'Выйти из полного экрана' : 'На весь экран'
+    button.setAttribute('aria-label',button.title)
+    button.setAttribute('aria-pressed',String(active))
+    button.classList.remove('needs-tap')
+  }
+  update()
+  document.addEventListener('fullscreenchange',update)
+  button.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen({navigationUI:'hide'})
+    } catch {
+      button.classList.add('needs-tap')
+    }
+  }
+}
+
 function setEditor(show, enabled) {
   for (const button of document.querySelectorAll('#presenter,#voice,#read-rules')) button.hidden = !enabled
   show?.setVideoEditor(enabled)
@@ -94,10 +122,22 @@ function controls(show) {
       if (!doc.querySelector('#error').hidden) view.body = doc.querySelector('#error').textContent
     }
   }
+  const fullscreen = $('fullscreen')
+  if (fullscreen) {
+    const exit = !!document.fullscreenElement
+    const label = fullscreen.classList.contains('needs-tap') ? 'Подтвердите на общем экране' : fullscreen.title
+    action(exit ? 'windowed' : 'fullscreen', label, async () => {
+      if (!exit && window.mandarinEnterFullscreen) {
+        try { if (await window.mandarinEnterFullscreen()) return } catch {}
+      }
+      fullscreen.click()
+    },'quiet')
+  }
   return {view,handlers}
 }
 
 export function setupRemote(trigger, show) {
+  installFullscreen()
   const dialog = document.createElement('dialog')
   dialog.id = 'pair'
   dialog.setAttribute('aria-label','Пульт ведущего')

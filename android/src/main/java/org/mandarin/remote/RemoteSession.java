@@ -34,7 +34,7 @@ final class RemoteSession {
         String key = store.getString("key", null);
         if (key != null) connect("resume", key);
         else if (invite != null) join(invite);
-        else screen.status("На общем экране нажмите «Пульт» и введите восемь цифр.", "", true);
+        else screen.status("Нажмите «Пульт» на общем экране и наведите камеру на QR-код.", "", true);
     }
 
     void join(String pin) {

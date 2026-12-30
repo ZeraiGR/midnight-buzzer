@@ -2,6 +2,14 @@ package org.mandarin.remote;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import com.google.zxing.BarcodeFormat;
+import com.journeyapps.barcodescanner.CameraPreview;
+import com.journeyapps.barcodescanner.DecoratedBarcodeView;
+import com.journeyapps.barcodescanner.DefaultDecoderFactory;
+import java.util.Collections;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -24,6 +32,8 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
     private ScrollView scroll;
     private TextView badge;
     private String previousSlide;
+    private Dialog scanner;
+    private static final int SCAN = 42;
 
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
@@ -55,10 +65,78 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
         super.onStart();
         Uri link = getIntent().getData();
         getIntent().setData(null);
-        String invite = link != null && "https".equals(link.getScheme()) &&
-                BuildConfig.SHOW_HOST.equals(link.getHost()) && "/remote.html".equals(link.getPath())
-                ? link.getFragment() : null;
-        session.start(invite != null && invite.matches("[0-9a-f-]{36}") ? invite : null);
+        session.start(invitation(link == null ? "" : link.toString()));
+    }
+
+    static String invitation(String text) {
+        String prefix = "https://" + BuildConfig.SHOW_HOST + "/remote.html#";
+        if (text == null || !text.startsWith(prefix) || text.length() != prefix.length()+36) return null;
+        String key = text.substring(prefix.length());
+        return key.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}") ? key : null;
+    }
+
+    private void scan() {
+        if (scanner != null) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, SCAN);
+            return;
+        }
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        scanner = dialog;
+        LinearLayout box = column();
+        box.setBackgroundColor(DARK);
+        box.setPadding(dp(16),dp(44),dp(16),dp(48));
+        label(box,"Сканирование QR-кода",24,PAPER,true);
+        TextView hint = label(box,"Наведите камеру на код пульта на общем экране.",16,MUTED,false);
+        DecoratedBarcodeView camera = new DecoratedBarcodeView(this);
+        camera.setDecoderFactory(new DefaultDecoderFactory(Collections.singleton(BarcodeFormat.QR_CODE)));
+        camera.getStatusView().setVisibility(View.GONE);
+        camera.getViewFinder().setLaserVisibility(true);
+        box.addView(camera,new LinearLayout.LayoutParams(FULL,0,1));
+        button(box,"Ввести код вручную",TEAL,dialog::dismiss);
+        dialog.setContentView(box);
+        dialog.setOnDismissListener(d -> {
+            camera.getBarcodeView().stopDecoding();
+            camera.pause();
+            if (scanner == dialog) scanner = null;
+        });
+        camera.getBarcodeView().addStateListener(new CameraPreview.StateListener() {
+            public void previewSized() {}
+            public void previewStarted() {}
+            public void previewStopped() {}
+            public void cameraClosed() {}
+            public void cameraError(Exception e) {
+                if (!dialog.isShowing()) return;
+                dialog.dismiss();
+                Toast.makeText(MainActivity.this,"Камера недоступна. Введите восемь цифр.",Toast.LENGTH_LONG).show();
+            }
+        });
+        dialog.show();
+        camera.decodeContinuous(result -> {
+            if (!dialog.isShowing()) return;
+            String key = invitation(result.getText());
+            if (key == null) {
+                hint.setText("Это другой QR-код. Откройте «Пульт» на общем экране.");
+                hint.setTextColor(GOLD);
+                return;
+            }
+            camera.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            dialog.dismiss();
+            session.join(key);
+        });
+        camera.resume();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code,permissions,results);
+        if (code != SCAN) return;
+        if (results.length>0 && results[0] == PackageManager.PERMISSION_GRANTED) scan();
+        else Toast.makeText(this,"Нет доступа к камере. Введите восемь цифр.",Toast.LENGTH_LONG).show();
+    }
+
+    @Override protected void onPause() {
+        if (scanner != null) scanner.dismiss();
+        super.onPause();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -143,9 +221,14 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
         badge.setTextColor(GOLD);
         badge.setText(canJoin ? "Семейное шоу" : "Подключение");
         LinearLayout panel = card();
-        label(panel,canJoin ? "Код пульта" : digits.isEmpty() ? "Связь с экраном" : "Проверка",26,PAPER,true);
+        label(panel,canJoin ? "Подключить пульт" : digits.isEmpty() ? "Связь с экраном" : "Проверка",26,PAPER,true);
         label(panel,message,17,MUTED,false);
         if (canJoin) {
+            Button scan = button(panel,"Сканировать QR-код",GOLD,this::scan);
+            scan.setCompoundDrawablesWithIntrinsicBounds(R.drawable.scan,0,0,0);
+            scan.setCompoundDrawablePadding(dp(6));
+            TextView alternative = label(panel,"Или введите 8 цифр",15,MUTED,false);
+            alternative.setPadding(0,dp(22),0,0);
             EditText pin = new EditText(this);
             pin.setInputType(InputType.TYPE_CLASS_NUMBER);
             pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
@@ -161,7 +244,7 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(FULL,dp(70));
             params.topMargin=dp(12);
             panel.addView(pin,params);
-            Button pair = button(panel,"Подключиться",GOLD,() -> {
+            Button pair = button(panel,"Подключиться",TEAL,() -> {
                 String code = pin.getText().toString();
                 if (!code.matches("[0-9]{8}")) { pin.setError("Введите 8 цифр"); return; }
                 getSystemService(InputMethodManager.class).hideSoftInputFromWindow(pin.getWindowToken(),0);
