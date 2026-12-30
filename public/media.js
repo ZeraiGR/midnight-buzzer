@@ -54,6 +54,7 @@ el('meme').innerHTML = `
     <label class="choose-meme" hidden>Заменить мем<input id="meme-file" type="file" accept="video/*,image/*" disabled></label>
     <button id="meme-reset" hidden>Вернуть оригинал</button>
   </div>
+  <small id="meme-storage" role="status" hidden></small>
   <p id="meme-error" role="status"></p>`
 
 const music = el('background-track')
@@ -197,6 +198,42 @@ function playlistStorage(files, key = 'songs') {
       }
     }
   })
+}
+
+// Store blobs, never temporary object URLs. Match by word across changes in round order.
+function replaceHint(index, file) {
+  const previous = replacements.get(index)
+  if (previous) URL.revokeObjectURL(previous.url)
+  if (!file) return replacements.delete(index)
+  replacements.set(index, {file, url:URL.createObjectURL(file), image:file.type.startsWith('image/')})
+}
+
+const hintStorage = el('meme-storage')
+try {
+  for (const [word,file] of await playlistStorage(null, 'word-hints') || []) {
+    const index = generations.findIndex(([name]) => name === word)
+    if (index >= 0 && file instanceof Blob) replaceHint(index,file)
+  }
+} catch {
+  hintStorage.textContent = 'Не удалось прочитать сохранённые подсказки.'
+}
+
+async function saveHint(file) {
+  const index = selected
+  replaceHint(index,file)
+  showMeme(index)
+  const note = file ? 'Сохраняем на устройстве…' : 'Удаляем с устройства…'
+  hintStorage.textContent = note
+  const current = replacements.get(index)
+  const copies = Array.from(replacements, ([i,item]) => [generations[i][0],item.file])
+  let result
+  try {
+    await playlistStorage(copies, 'word-hints')
+    result = file ? 'Сохранено в этом браузере.' : 'Локальная копия удалена.'
+  } catch {
+    result = file ? 'Не удалось сохранить. Замена действует только в этой вкладке.' : 'Не удалось удалить копию. После перезагрузки она может вернуться.'
+  }
+  if (index === selected && replacements.get(index) === current) hintStorage.textContent = result
 }
 
 const storageNote = el('storage-note')
@@ -346,6 +383,7 @@ export function showMeme(index) {
   el('meme-error').textContent = ''
   const source = generations[index][1]
   const local = replacements.get(index)
+  hintStorage.textContent = local ? 'Локальная подсказка' : ''
   const link = el('hint-source')
   const image = el('hint-image')
   const youtube = !local && source.startsWith('https://www.youtube.com/')
@@ -406,22 +444,19 @@ el('meme-replay').onclick = () => showMeme(selected)
 export function setVideoEditor(enabled) {
   const input = el('meme-file')
   input.disabled = input.parentElement.hidden = !enabled
+  hintStorage.hidden = !enabled
   el('meme-reset').hidden = !enabled || !replacements.has(selected)
 }
 el('meme-file').onchange = e => {
   if (e.target.disabled) return
   const file = e.target.files[0]
   if (!file) return
-  if (replacements.has(selected)) URL.revokeObjectURL(replacements.get(selected).url)
-  replacements.set(selected, {url:URL.createObjectURL(file), image:file.type.startsWith('image/')})
   e.target.value = ''
-  showMeme(selected)
+  if (/^(video|image)\//.test(file.type)) saveHint(file)
 }
 el('meme-reset').onclick = () => {
   if (el('meme-file').disabled) return
-  URL.revokeObjectURL(replacements.get(selected).url)
-  replacements.delete(selected)
-  showMeme(selected)
+  saveHint(null)
 }
 
 // Separate local recordings take priority over matches in the background playlist.

@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { connectMixer } from './mixer.mjs'
+import { videoRoute } from './video-route.mjs'
 
 const [site, playlist, directory] = process.argv.slice(2)
 const showURL = new URL('/example.html',site)
@@ -16,7 +17,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel:'chrome', headless:false, viewport:null, ignoreDefaultArgs:true,
   // Narrow windows get a mobile player with no volume control.
   args:['--user-data-dir=' + profile, '--remote-debugging-pipe', '--window-size=1280,800',
-    '--no-first-run', '--no-default-browser-check', 'about:blank']
+    '--no-first-run', '--no-default-browser-check', ...videoRoute(process.env.MANDARIN_VIDEO_PORT), 'about:blank']
 })
 try {
   const show = context.pages()[0]
