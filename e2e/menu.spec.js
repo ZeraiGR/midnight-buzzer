@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { generations } from '../public/rounds.js'
 
 // Use silence to exercise the media element without any song or network requests.
 function silence(seconds) {
@@ -30,11 +31,20 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
   await expect(page.locator('[data-game]')).toHaveCount(4)
   await expect(page.locator('time')).toContainText('До Нового года')
   await page.click('[data-game=generations]')
+  await expect(page.locator('#text')).toContainText('по 11 ходов')
+  expect(generations).toHaveLength(22)
+  expect(new Set(generations.map(([word]) => word.split(' ')[0])).size).toBe(22)
   await page.click('#next')
-  for (let i=0;i<14;i++) {
+  for (const [i, [word, hint, answer]] of generations.entries()) {
     await expect(page.locator('#tag')).toContainText(i%2 ? 'Молодые' : 'Вечно молодые')
+    await expect(page.locator('#title')).toHaveText(word)
+    await expect(page.locator('#text')).toHaveText(hint)
+    await expect(page.locator('#solution')).toBeHidden()
+    await expect(page.locator('#meme')).toBeHidden()
     await page.click('#reveal')
     await expect(page.locator('#solution')).toBeVisible()
+    await expect(page.locator('#solution')).toHaveText(answer)
+    await expect(page.locator('#meme video')).toHaveAttribute('src', './memes/' + String(i+1).padStart(2,'0') + '.mp4')
     await page.click('#next')
   }
   await page.click('[data-game=secret]')
