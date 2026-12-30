@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { stubHints } from './hint-player.js'
+
+test.beforeEach(async ({page}) => stubHints(page))
 
 async function pair(page, phone, manual = false) {
   await page.click('#pair-start')
@@ -48,16 +51,17 @@ test('A connected remote takes over slide buttons until the phone goes offline',
   await page.click('#pair .approve')
   await expect(page.locator('#reveal')).toBeHidden()
   await expect(page.locator('#next')).toBeHidden()
-  await expect(phone.locator('[data-id=repeat]')).toHaveCount(0)
+  await expect(phone.locator('[data-id=repeat]')).toBeVisible()
+  await expect(page.locator('#youtube-hint')).toBeVisible()
+  const frame = await page.locator('#youtube-hint').elementHandle()
   await phone.click('[data-id=reveal]')
   await expect(page.locator('#solution')).toBeVisible()
   await expect(page.locator('#meme-replay')).toBeHidden()
   await expect(page.locator('#next')).toBeHidden()
-  const video = page.locator('#meme video')
-  await expect(video).toHaveJSProperty('paused',false)
-  await video.evaluate(el => el.pause())
+  expect(await frame.evaluate(el => el.isConnected)).toBe(true)
   await phone.click('[data-id=repeat]')
-  await expect(video).toHaveJSProperty('paused',false)
+  await expect.poll(() => frame.evaluate(el => el.isConnected)).toBe(false)
+  await expect(page.locator('#youtube-hint')).toBeVisible()
   await phone.close()
   await expect(page.locator('#meme-replay')).toBeVisible()
   await expect(page.locator('#next')).toBeVisible()

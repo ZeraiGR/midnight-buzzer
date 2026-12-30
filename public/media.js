@@ -1,4 +1,5 @@
-import { songs } from './rounds.js'
+import { generations, songs } from './rounds.js'
+import { youtubeHint } from './hint.js'
 import { createSpeaker } from './speaker.js'
 
 const el = id => document.getElementById(id)
@@ -43,10 +44,14 @@ el('media-panel').innerHTML = `
     </details>
   </dialog>`
 el('meme').innerHTML = `
+  <a id="hint-source" target="_blank" rel="noopener noreferrer" hidden>
+    <img alt="Открыть исходный мем" id="hint-image">
+    <span hidden>Открыть мем ↗</span>
+  </a>
   <video playsinline preload="auto" aria-label="Видеошутка"></video>
   <div class="meme-actions">
     <button id="meme-replay">Ещё раз</button>
-    <label class="choose-meme" hidden>Своё видео<input id="meme-file" type="file" accept="video/*" disabled></label>
+    <label class="choose-meme" hidden>Заменить мем<input id="meme-file" type="file" accept="video/*,image/*" disabled></label>
     <button id="meme-reset" hidden>Вернуть оригинал</button>
   </div>
   <p id="meme-error" role="status"></p>`
@@ -57,6 +62,7 @@ const video = el('meme').querySelector('video')
 let context, bed, duck, clips
 let queue = [], position = 0, musicUrl
 let active, pending, selected
+let playerHint
 const inputs = new WeakMap()
 const replacements = new Map()
 el('external-music').hidden = !window.mandarinMix
@@ -68,7 +74,10 @@ function mixBackground(quiet, seconds = 0.55) {
 }
 
 export const presenter = createSpeaker(el('presenter'), speaking => {
-  if (speaking) silenceClip()
+  if (speaking) {
+    playerHint?.destroy()
+    silenceClip()
+  }
   mixBackground(speaking, 0.25)
   return speaking && window.mandarinMix ? 550 : 0
 })
@@ -114,7 +123,10 @@ el('bg-level').oninput = e => {
   if (context) fade(bed, level, 0.08)
   window.mandarinMix?.(level)
 }
-el('clip-level').oninput = e => { if (context) fade(clips, e.target.value / 100, 0.08) }
+el('clip-level').oninput = e => {
+  if (context) fade(clips, e.target.value / 100, 0.08)
+  playerHint?.volume()
+}
 el('open-player').onclick = () => player.showModal()
 el('close-player').onclick = () => player.close()
 el('manage-remote').onclick = () => {
@@ -321,17 +333,47 @@ function replay() {
     el('meme-error').textContent = 'Нажмите «Ещё раз» или выберите другое видео.'
   })
 }
-export function prepareMeme(index) {
-  const src = replacements.get(index) || './memes/' + String(index+1).padStart(2,'0') + '.mp4'
-  if (video.getAttribute('src') !== src || video.error) video.src = src
-}
 
 export function showMeme(index) {
+  playerHint?.destroy()
+  playerHint = null
+  silenceClip()
+  presenter.stop()
   selected = index
   el('meme').hidden = false
   document.body.classList.add('has-meme')
   el('meme-reset').hidden = el('meme-file').disabled || !replacements.has(index)
-  prepareMeme(index)
+  el('meme-error').textContent = ''
+  const source = generations[index][1]
+  const local = replacements.get(index)
+  const link = el('hint-source')
+  const image = el('hint-image')
+  const youtube = !local && source.startsWith('https://www.youtube.com/')
+  const still = local ? local.image : !youtube && source.startsWith('https:')
+  el('meme-replay').hidden = still
+  video.hidden = still || youtube
+  link.hidden = !video.hidden
+  if (video.hidden) {
+    link.href = local?.url || source
+    link.title = youtube ? 'Открыть ролик на YouTube' : 'Открыть мем'
+    image.hidden = false
+    image.onerror = () => {
+      image.hidden = true
+      link.querySelector('span').hidden = false
+    }
+    link.querySelector('span').hidden = true
+    const number = String(index+1).padStart(2,'0')
+    image.src = local?.url || './word-hints/' + number + (number === '04' ? '.png' : '.jpg')
+    if (youtube) {
+      const id = new URL(source).searchParams.get('v')
+      playerHint = youtubeHint(id, link, {
+        mix:mixBackground, level:() => Number(el('clip-level').value)
+      })
+    }
+    return
+  }
+  const src = local?.url || source
+  if (video.getAttribute('src') !== src || video.error) video.src = src
   video.onloadeddata = () => {
     if (el('meme').hidden) return
     el('meme').scrollIntoView({block:'nearest',behavior:'instant'})
@@ -345,6 +387,8 @@ export function showMeme(index) {
 }
 
 export function leaveRound() {
+  playerHint?.destroy()
+  playerHint = null
   silenceClip()
   clearTimeout(endTimer)
   if (clipUrl) {
@@ -355,7 +399,7 @@ export function leaveRound() {
   document.body.classList.remove('has-meme')
 }
 
-el('meme-replay').onclick = replay
+el('meme-replay').onclick = () => showMeme(selected)
 export function setVideoEditor(enabled) {
   const input = el('meme-file')
   input.disabled = input.parentElement.hidden = !enabled
@@ -365,14 +409,14 @@ el('meme-file').onchange = e => {
   if (e.target.disabled) return
   const file = e.target.files[0]
   if (!file) return
-  if (replacements.has(selected)) URL.revokeObjectURL(replacements.get(selected))
-  replacements.set(selected, URL.createObjectURL(file))
+  if (replacements.has(selected)) URL.revokeObjectURL(replacements.get(selected).url)
+  replacements.set(selected, {url:URL.createObjectURL(file), image:file.type.startsWith('image/')})
   e.target.value = ''
   showMeme(selected)
 }
 el('meme-reset').onclick = () => {
   if (el('meme-file').disabled) return
-  URL.revokeObjectURL(replacements.get(selected))
+  URL.revokeObjectURL(replacements.get(selected).url)
   replacements.delete(selected)
   showMeme(selected)
 }

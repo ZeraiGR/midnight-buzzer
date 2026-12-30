@@ -1,11 +1,11 @@
-import { generations, songs } from './rounds.js'
-import { enterContest, leaveRound, playAnswer, prepareMeme, showMeme, presenter, setVideoEditor, songNotice } from './media.js'
+import { generations, mainWords, songs } from './rounds.js'
+import { enterContest, leaveRound, playAnswer, showMeme, presenter, setVideoEditor, songNotice } from './media.js'
 import { partyLine } from './lines.js'
 import { setupRemote } from './screen.js'
 
 // Для другого домена замените адрес игры и задайте PARENT_ORIGIN на сервере.
 const game = new URL('./', location.href)
-const frame = document.querySelector('iframe')
+const frame = document.querySelector('iframe[name=mandarin-contest]')
 const menu = document.querySelector('main')
 const results = document.querySelector('section')
 const scores = results.querySelector('ol')
@@ -51,12 +51,11 @@ window.addEventListener('message', ({origin, source, data}) => {
 const el = id => document.getElementById(id)
 const stage = document.querySelector('article')
 const rules = {
-  generations: ['Битва поколений', `Разделитесь на «Молодых» и «Вечно молодых». По очереди объясняйте слова другого поколения. У каждой команды по ${generations.length / 2} ходов. Гуглить запрещено. Уверенно нести чушь разрешается.`, 'Начать битву'],
+  generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 7 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
   secret: ['Чей это секрет?', 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу. Например, «Я тайно репетирую интервью в душе».', 'Начать расследование'],
   songs: ['Угадай песню по описанию', 'Ведущий читает описание. Угадайте название, откройте ответ и спойте вместе! Если записи добавлены в «Музыке», после ответа заиграет отрывок.', 'Поехали!']
 }
 let mode, index
-let preloadTimer
 setupRemote(el('pair-start'), {
   setVideoEditor,
   notice: () => mode === 'songs' ? el('feedback').textContent || songNotice(index) : '',
@@ -66,7 +65,6 @@ setupRemote(el('pair-start'), {
 
 function stopMusic() {
   leaveRound()
-  clearTimeout(preloadTimer)
   el('feedback').textContent = ''
 }
 
@@ -82,10 +80,12 @@ function back() {
 function showRound() {
   stopMusic()
   const [title, intro, start] = rules[mode]
-  const count = mode === 'songs' ? songs.length : mode === 'generations' ? generations.length : 1
+  const extra = mode === 'generations' && index >= mainWords
+  const count = mode === 'songs' ? songs.length : mode === 'generations' ? (extra ? generations.length : mainWords) : 1
   if (index >= count) return back()
   presenter.set(partyLine(mode, index))
   el('solution').hidden = true
+  el('bonus').hidden = true
   el('reveal').hidden = index < 0 || mode === 'secret'
   el('reveal').textContent = 'Показать ответ'
   el('next').textContent = index < 0 ? start : index + 1 === count ? 'К конкурсам' : 'Дальше'
@@ -97,13 +97,13 @@ function showRound() {
     el('tag').textContent = 'Передайте шляпу ведущему'
     el('text').textContent = 'Вытяните записку и прочитайте её вслух. После догадок автор признаётся и рассказывает подробности. Повторяйте, пока шляпа не опустеет.'
   } else if (mode === 'generations') {
-    // Let the previous clip fade out before reusing the video element.
-    preloadTimer = setTimeout(() => prepareMeme(index), 150)
-    const [word, hint, answer] = generations[index]
+    const [word, , answer] = generations[index]
+    if (extra) el('tag').textContent = 'Бонус · ' + (index + 1 - mainWords) + ' из ' + (count - mainWords)
     el('tag').textContent += index % 2 ? ' · Молодые' : ' · Вечно молодые'
     el('title').textContent = word
-    el('text').textContent = hint
+    el('text').textContent = ''
     el('solution').textContent = answer
+    showMeme(index)
   } else {
     const song = songs[index]
     el('title').textContent = song.tag
@@ -127,14 +127,20 @@ el('back').onclick = () => {
   if (frame.hidden) return back()
   frame.contentWindow.postMessage({type:'mandarin.requestMenu', version:1}, game.origin)
 }
-el('next').onclick = () => { index++; showRound() }
+el('next').onclick = () => {
+  if (mode === 'generations' && index === mainWords - 1) return back()
+  index++
+  showRound()
+}
+el('bonus').onclick = () => {
+  if (mode !== 'generations' || index !== mainWords - 1 || el('bonus').hidden) return
+  index++
+  showRound()
+}
 el('reveal').onclick = () => {
   presenter.set(partyLine(mode, index, true))
   el('solution').hidden = false
   el('reveal').hidden = true
   if (mode === 'songs') playAnswer(index)
-  if (mode === 'generations') {
-    clearTimeout(preloadTimer)
-    showMeme(index)
-  }
+  if (mode === 'generations' && index === mainWords - 1) el('bonus').hidden = false
 }

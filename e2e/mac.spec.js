@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { connectMixer } from '../mac/mixer.mjs'
+import { stubHints } from './hint-player.js'
 
 test('Mac fades the background tab before a clip and restores it on stop and close', async ({page,context,baseURL}) => {
   const music = await context.newPage()
+  await stubHints(page)
   await music.route('**/*', route => route.fulfill({contentType:'text/html; charset=utf-8', body:`
     <input type="range" max="1" step="0.01" value="0.72" aria-label="Управление громкостью">
     <script>
@@ -18,9 +20,8 @@ test('Mac fades the background tab before a clip and restores it on stop and clo
   await expect(page.locator('#bg-level')).toHaveValue('72')
   await page.click('[data-game=generations]')
   await page.click('#next')
-  await page.click('#reveal')
-  const video = page.locator('#meme video')
-  await expect(video).toHaveJSProperty('paused',false)
+  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect(page.locator('#solution')).toBeHidden()
   await expect.poll(level).toBe(0.06)
   expect(await music.evaluate(() => new Set(levels).size)).toBeGreaterThan(3)
   await page.click('#next')

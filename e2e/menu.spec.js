@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { generations } from '../public/rounds.js'
+import { generations, mainWords } from '../public/rounds.js'
+import { stubHints } from './hint-player.js'
 
 // Use silence to exercise the media element without any song or network requests.
 function silence(seconds) {
@@ -20,27 +21,62 @@ function silence(seconds) {
   return {name:'silence.wav',mimeType:'audio/wav',buffer}
 }
 
+test('A failed embed leaves the original poster and replay keeps the answer hidden', async ({page}) => {
+  await stubHints(page)
+  await page.route('https://www.youtube-nocookie.com/**',route => route.fulfill({
+    contentType:'text/html',body:`<script>window.onmessage = e => parent.postMessage('{"event":"onError","info":101}', e.origin)</script>`
+  }),{times:1})
+  await page.goto('/example.html')
+  await page.click('[data-game=generations]')
+  await page.click('#next')
+  await expect(page.locator('#youtube-hint')).toHaveCount(0)
+  await expect(page.locator('#hint-image')).toBeVisible()
+  await expect(page.locator('#hint-source')).toHaveAttribute('href','https://www.youtube.com/watch?v=1R3e7XdEtSY')
+  await page.click('#meme-replay')
+  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect.poll(() => page.frames().find(f => f.url().includes('youtube-nocookie'))?.evaluate(() => window.level)).toBeGreaterThan(0)
+  await expect(page.locator('#solution')).toBeHidden()
+  await page.click('#reveal')
+  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await page.click('#back')
+  await expect(page.locator('#youtube-hint')).toHaveCount(0)
+})
+
 test('Four contests, alternating turns and a local music clip', async ({page}) => {
+  await stubHints(page)
   await page.setViewportSize({width:375,height:720})
   await page.goto('/example.html')
   await expect(page.locator('[data-game]')).toHaveCount(4)
   await expect(page.locator('time')).toContainText('До Нового года')
   await page.click('[data-game=generations]')
-  await expect(page.locator('#text')).toContainText('по 11 ходов')
-  expect(generations).toHaveLength(22)
-  expect(new Set(generations.map(([word]) => word.split(' ')[0])).size).toBe(22)
+  await expect(page.locator('#text')).toContainText('по 7 ходов')
+  expect(generations).toHaveLength(24)
+  expect(generations.slice(0,mainWords).map(([word]) => word)).toEqual([
+    'Краш','Халтурщик','Душнила','Лабать','Флексить','Хапуга','Заскамить',
+    'Сачковать','Кринж','Патлы','Вайб','Тунеядец','Флексить едой','Пижон'
+  ])
   await page.click('#next')
   for (const [i, [word, hint, answer]] of generations.entries()) {
     await expect(page.locator('#tag')).toContainText(i%2 ? 'Молодые' : 'Вечно молодые')
     await expect(page.locator('#title')).toHaveText(word)
-    await expect(page.locator('#text')).toHaveText(hint)
+    await expect(page.locator('#text')).toBeEmpty()
     await expect(page.locator('#solution')).toBeHidden()
-    await expect(page.locator('#meme')).toBeHidden()
+    await expect(page.locator('#meme')).toBeVisible()
+    if (i < mainWords) {
+      await expect(page.locator('#hint-source')).toHaveAttribute('href',hint)
+      if (i%2 === 0) {
+        const id = new URL(hint).searchParams.get('v')
+        await expect(page.locator('#youtube-hint')).toHaveAttribute('src',new RegExp('/embed/'+id+'[?]'))
+      } else {
+        await expect(page.locator('#hint-image')).toBeVisible()
+        await expect(page.locator('#meme-replay')).toBeHidden()
+      }
+    } else await expect(page.locator('#meme video')).toHaveAttribute('src',hint)
     await page.click('#reveal')
     await expect(page.locator('#solution')).toBeVisible()
     await expect(page.locator('#solution')).toHaveText(answer)
-    await expect(page.locator('#meme video')).toHaveAttribute('src', './memes/' + String(i+1).padStart(2,'0') + '.mp4')
-    await page.click('#next')
+    if (i === mainWords-1) await expect(page.locator('#next')).toHaveText('К конкурсам')
+    await page.click(i === mainWords-1 ? '#bonus' : '#next')
   }
   await page.click('[data-game=secret]')
   await page.click('#next')

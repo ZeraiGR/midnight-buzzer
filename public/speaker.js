@@ -106,7 +106,7 @@ export function createSpeaker(button, mix = () => {}) {
       pending = null
       if (file) play(role, URL.createObjectURL(file))
       else if (selects[role]?.value) play(role)
-      else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3?v=2', true)
+      else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3?v=3', true)
     }
     if (delay) pending = setTimeout(begin, delay)
     else begin()

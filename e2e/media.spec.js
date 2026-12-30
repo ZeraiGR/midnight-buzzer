@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { stubHints } from './hint-player.js'
 
 // Mono PCM silence. Different lengths let us verify which file Chrome is playing.
 function silence(name, seconds) {
@@ -107,7 +108,8 @@ test('Framed portrait stays in the top left and the music button stays round', a
   }
 })
 
-test('Reveal plays the meme, background continues after it ends, replay and navigation stop cleanly', async ({ page }) => {
+test('A local hint ducks music before the answer, then replay and navigation stop cleanly', async ({ page,browser }) => {
+  await stubHints(page)
   await page.addInitScript(() => {
     const createGain = AudioContext.prototype.createGain
     const channels = []
@@ -132,19 +134,22 @@ test('Reveal plays the meme, background continues after it ends, replay and navi
   const track = page.locator('#background-track')
   await playing(track)
   await page.click('#close-player')
-  await page.click('[data-game=generations]')
-  await page.click('#next')
+  const phone = await browser.newPage()
+  await enableEditor(page,phone)
+  await phone.click('[data-id=generations]')
+  await phone.click('[data-id=next]')
   const meme = page.locator('#meme')
   const video = meme.locator('video')
-  await expect(meme).toBeHidden()
-  await expect.poll(() => video.evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2)
-  await expect(video).toHaveJSProperty('paused', true)
-  await video.evaluate(el => el.addEventListener('loadstart', () => { window.reloaded = true }))
+  await expect(meme).toBeVisible()
+  await expect(page.locator('#solution')).toBeHidden()
   const before = await track.evaluate(el => el.currentTime)
-  await page.click('#reveal')
+  await page.setInputFiles('#meme-file','public/memes/15.mp4')
   await expect(video).toBeVisible()
   await playing(video)
   const first = await video.evaluate(el => el.currentSrc)
+  await video.evaluate(el => el.addEventListener('loadstart', () => { window.reloaded = true }))
+  await phone.click('[data-id=reveal]')
+  await expect(page.locator('#solution')).toBeVisible()
   expect(await page.evaluate(() => window.atStart)).toBeLessThan(0.15)
   expect(await page.evaluate(() => window.reloaded)).toBeUndefined()
   await finish(video)
@@ -155,22 +160,23 @@ test('Reveal plays the meme, background continues after it ends, replay and navi
   expect(recovering).toBeLessThan(0.7)
   await page.waitForFunction(() => window.background.value > 0.99)
   await expect.poll(() => track.evaluate(el => el.paused ? 0 : el.currentTime)).toBeGreaterThan(before)
-  await page.click('#meme-replay')
+  await phone.click('[data-id=repeat]')
   await playing(video)
   await expect(video).toHaveJSProperty('currentSrc', first)
 
   // Keep the original media element so removing its DOM node alone cannot pass the test.
   const replay = await video.elementHandle()
-  await page.click('#next')
-  await expect(meme).toBeHidden()
+  await phone.click('[data-id=next]')
+  await expect(page.locator('#hint-image')).toBeVisible()
   await expect.poll(() => replay.evaluate(el => el.paused)).toBe(true)
-  await page.click('#reveal')
+  await page.setInputFiles('#meme-file','public/memes/16.mp4')
   await playing(video)
   const second = await video.elementHandle()
   await page.click('#back')
   await expect(meme).toBeHidden()
   await expect.poll(() => second.evaluate(el => el.paused)).toBe(true)
   await playing(track)
+  await phone.close()
 })
 
 async function enableEditor(page, phone) {
@@ -183,6 +189,7 @@ async function enableEditor(page, phone) {
 }
 
 test('Presenter speaks on request, respects the slide and uses local takes', async ({page,browser}) => {
+  await stubHints(page)
   await page.addInitScript(() => {
     window.reads = []
     localStorage.setItem('mandarin-host', 'Елена')

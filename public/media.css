@@ -33,11 +33,15 @@
 .player-note,#player-feedback,#meme-error { margin:.65em 0 0; font-weight:400; font-size:.84em }
 #player-feedback:empty,#meme-error:empty { display:none }
 #storage-note,#forget-music { margin-top:.6em; font-size:.86em }
-#meme { width:min(100%,95vh,960px) }
-#meme video { display:block; width:100%; aspect-ratio:16/9; border-radius:1em; background:#061838; box-shadow:0 .4em 1em #020d233b }
+#meme { width:min(100%,86vh,960px) }
+#meme video,#youtube-hint { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:1em; background:#061838; box-shadow:0 .4em 1em #020d233b }
+#youtube-hint { min-height:200px }
+#hint-source { display:grid; place-items:center; min-height:7em; color:#ffe19b; text-decoration:none }
+#hint-image { display:block; width:100%; height:min(46vh,72vw); border-radius:1em; object-fit:contain; filter:drop-shadow(0 .3em .6em #020d2355) }
 #meme video:not(.visible) { opacity:0 }
 #meme video.visible { transition:opacity .18s ease-out }
 .meme-actions { justify-content:center; flex-wrap:wrap; padding:.55em 0; font-size:max(.76em,14px) }
+.meme-actions:not(:has(> :not([hidden]))) { display:none }
 .meme-actions button,.choose-meme { padding:.45em .92em; background:#132b4e; min-height:36px }
 .credits { color:#fff6dd; background:#0b283e; max-width:42em; padding:6vw; margin:auto; font:1.2rem/1.6 system-ui }
 .credits a { color:#ffdc88 }

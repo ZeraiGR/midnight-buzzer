@@ -33,7 +33,23 @@ async function start(dbPath, urls = {}) {
   } }
 }
 
-test('Only the Android package and domain association are served from the data volume', async t => {
+test('Only numbered hint images are public and only the show embeds YouTube', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'mandarin-hints-'))
+  const app = await start(join(dir,'rooms.sqlite'))
+  t.after(async () => { await app.close(); rmSync(dir,{recursive:true,force:true}) })
+  const hints = join(dir,'word-hints')
+  mkdirSync(hints)
+  for (const name of ['01.jpg','04.png','15.jpg','14.html','notes.jpg']) writeFileSync(join(hints,name),'image')
+  const get = path => fetch(app.origin + '/word-hints/' + path)
+  assert.equal((await get('01.jpg')).headers.get('content-type'),'image/jpeg')
+  assert.equal((await get('04.png')).headers.get('content-type'),'image/png')
+  for (const name of ['02.jpg','15.jpg','14.html','notes.jpg','..%2frooms.sqlite']) assert.equal((await get(name)).status,404)
+  const policy = async path => (await fetch(app.origin+path)).headers.get('content-security-policy')
+  assert.match(await policy('/example.html'),/frame-src 'self' https:\/\/www\.youtube-nocookie\.com;/)
+  assert.doesNotMatch(await policy('/'),/youtube/)
+})
+
+test('Android downloads expose only the package and domain association', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'mandarin-download-'))
   const app = await start(join(dir,'rooms.sqlite'))
   t.after(async () => { await app.close(); rmSync(dir,{recursive:true,force:true}) })

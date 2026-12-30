@@ -9,7 +9,7 @@ function setEditor(show, enabled) {
 function controls(show) {
   const handlers = new Map()
   const $ = id => document.getElementById(id)
-  const frame = document.querySelector('iframe')
+  const frame = document.querySelector('iframe[name=mandarin-contest]')
   const view = {title:'Семейное шоу', subtitle:'Выберите конкурс', actions:[]}
   const action = (id, label, handler, kind = '') => {
     handlers.set(id, handler)
@@ -61,7 +61,8 @@ function controls(show) {
     const reveal = $('reveal'), next = $('next')
     if (!reveal.hidden) action('reveal',reveal.textContent,() => reveal.click(),'main')
     action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
-    if (!$('meme').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
+    if (!$('bonus').hidden) action('bonus',$('bonus').textContent,() => $('bonus').click())
+    if (!$('meme').hidden && !$('meme-replay').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
     if (show.available()) action('previous','Назад',show.run,'quiet')
   } else {
     const doc = frame ? frame.contentDocument : document
