@@ -68,7 +68,8 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
       await clip.evaluate(c => { c.currentTime = 39.9 })
       await expect.poll(() => clip.evaluate(c => c.paused && c.currentTime >= 40)).toBe(true)
     } else {
-      await expect(page.locator('#feedback')).toContainText('Споём сами')
+      await expect(page.locator('#feedback')).toBeEmpty()
+      await expect(page.locator('#song-clip')).toHaveJSProperty('paused',true)
     }
     await page.click('#next')
   }

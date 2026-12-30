@@ -1,7 +1,12 @@
 import { remoteLink } from './remote-link.js'
 
+function setEditor(show, enabled) {
+  for (const button of document.querySelectorAll('#presenter,#voice,#read-rules')) button.hidden = !enabled
+  show?.setVideoEditor(enabled)
+}
+
 // Build the phone's buttons and their local handlers together. Never execute selectors from a phone.
-function controls(previous) {
+function controls(show) {
   const handlers = new Map()
   const $ = id => document.getElementById(id)
   const frame = document.querySelector('iframe')
@@ -36,6 +41,8 @@ function controls(previous) {
     if (document.body.dataset.scene !== 'menu') button($('back'), 'menu', 'К конкурсам', 'quiet')
   }
   const voice = $(frame ? 'presenter' : 'voice')
+  view.editor = !voice.hidden
+  handlers.set('editor', () => setEditor(show, !view.editor))
   view.speaking = voice.getAttribute('aria-pressed') === 'true'
   if (!voice.disabled) handlers.set('voice', () => voice.click())
 
@@ -48,10 +55,12 @@ function controls(previous) {
     view.title = $('title').textContent
     view.subtitle = $('tag').textContent
     view.body = ($('solution').hidden ? $('text') : $('solution')).textContent
+    const notice = show.notice()
+    if (notice) view.answer = notice
     button($('reveal'),'reveal',null,'main')
     button($('next'),'next',null,$('reveal').hidden ? 'main' : '')
     button($('meme-replay'),'repeat','Повторить мем')
-    if (previous?.available()) action('previous','Назад',previous.run,'quiet')
+    if (show.available()) action('previous','Назад',show.run,'quiet')
   } else {
     const doc = frame ? frame.contentDocument : document
     view.title = 'Мандарин!'
@@ -85,7 +94,7 @@ function controls(previous) {
   return {view,handlers}
 }
 
-export function setupRemote(trigger, previous) {
+export function setupRemote(trigger, show) {
   const dialog = document.createElement('dialog')
   dialog.id = 'pair'
   dialog.setAttribute('aria-label','Пульт ведущего')
@@ -106,7 +115,7 @@ export function setupRemote(trigger, previous) {
   let paired = false, online = false, timer, sent, lastSlide, revision = 0
 
   function sync(force = false) {
-    const {view,handlers} = controls(previous)
+    const {view,handlers} = controls(show)
     const snapshot = JSON.stringify(view)
     if (force || sent !== snapshot) {
       // Changing volume or starting narration must not invalidate a tap on the same slide.
@@ -132,6 +141,7 @@ export function setupRemote(trigger, previous) {
     approve.hidden = msg.type !== 'confirm'
     code.textContent = msg.code || ''
     online = msg.type === 'ready' && msg.online
+    if (!online) setEditor(show, false)
     if (msg.type === 'invite') {
       status.textContent = 'Отсканируйте QR или введите код в пульте. На подключение есть две минуты.'
       link.href = msg.url
@@ -159,6 +169,7 @@ export function setupRemote(trigger, previous) {
     status.textContent = 'Готовим QR…'
     channel.connect()
   }
+  window.addEventListener('pagehide', () => setEditor(show, false))
   dialog.onclose = () => { if (!paired) channel.end() }
   dialog.querySelector('.dismiss').onclick = () => dialog.close()
   approve.onclick = () => channel.send('approve')

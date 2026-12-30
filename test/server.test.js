@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once, on } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
@@ -32,6 +32,24 @@ async function start(dbPath, urls = {}) {
     await new Promise(resolve => server.close(resolve))
   } }
 }
+
+test('Only the Android package and domain association are served from the data volume', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'mandarin-download-'))
+  const app = await start(join(dir,'rooms.sqlite'))
+  t.after(async () => { await app.close(); rmSync(dir,{recursive:true,force:true}) })
+  const url = app.origin + '/mandarin-remote.apk'
+  assert.equal((await fetch(url)).status,404)
+  const downloads = join(dir,'android-downloads')
+  mkdirSync(downloads)
+  writeFileSync(join(downloads,'mandarin-remote.apk'),'package')
+  writeFileSync(join(downloads,'assetlinks.json'),'[]')
+  const result = await fetch(url)
+  assert.equal(result.headers.get('content-type'),'application/vnd.android.package-archive')
+  assert.match(result.headers.get('content-disposition'),/^attachment;/)
+  assert.equal(await result.text(),'package')
+  assert.deepEqual(await (await fetch(app.origin+'/.well-known/assetlinks.json')).json(),[])
+  assert.equal((await fetch(app.origin+'/rooms.sqlite')).status,404)
+})
 
 test('Videos support seeking and reject unsatisfiable ranges', async t => {
   const app = await start()

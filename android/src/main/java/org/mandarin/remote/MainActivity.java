@@ -1,0 +1,250 @@
+package org.mandarin.remote;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.*;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import org.json.*;
+
+public final class MainActivity extends Activity implements RemoteSession.Screen {
+    private static final int PAPER=0xfffff3d9, GOLD=0xffffcb60, MINT=0xff87efc3, TEAL=0xff11645b,
+            MUTED=0xffc2ddda, DARK=0xff082c31, CARD=0xff103f44;
+    private static final int FULL=-1, WRAP=-2;
+    private RemoteSession session;
+    private LinearLayout content, footer;
+    private ScrollView scroll;
+    private TextView badge;
+    private String previousSlide;
+
+    @Override public void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        session = new RemoteSession(this, this);
+        LinearLayout root = column();
+        root.setBackgroundColor(DARK);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(dp(16), insets.getSystemWindowInsetTop()+dp(8),
+                    dp(16), insets.getSystemWindowInsetBottom()+dp(12));
+            return insets;
+        });
+        LinearLayout header = row(root);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.mandarin);
+        header.addView(logo,dp(42),dp(42));
+        TextView title = label(header,"  Пульт",24,PAPER,true);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP,1));
+        badge = label(header,"",14,GOLD,true);
+        scroll = new ScrollView(this);
+        content = column();
+        content.setPadding(0,dp(6),0,dp(16));
+        scroll.addView(content,FULL,WRAP);
+        root.addView(scroll,new LinearLayout.LayoutParams(FULL,0,1));
+        footer = row(root);
+        setContentView(root);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        Uri link = getIntent().getData();
+        getIntent().setData(null);
+        String invite = link != null && "https".equals(link.getScheme()) &&
+                BuildConfig.SHOW_HOST.equals(link.getHost()) && "/remote.html".equals(link.getPath())
+                ? link.getFragment() : null;
+        session.start(invite != null && invite.matches("[0-9a-f-]{36}") ? invite : null);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        recreate();
+    }
+
+    @Override protected void onStop() {
+        session.stop();
+        super.onStop();
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private GradientDrawable shape(int color, int radius) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(radius));
+        return bg;
+    }
+    private LinearLayout column() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        return box;
+    }
+    private LinearLayout row(LinearLayout parent) {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        parent.addView(box,FULL,WRAP);
+        return box;
+    }
+    private LinearLayout card() {
+        LinearLayout box = column();
+        box.setBackground(shape(CARD,22));
+        box.setPadding(dp(17),dp(15),dp(17),dp(17));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(FULL,WRAP);
+        p.topMargin = dp(12);
+        content.addView(box,p);
+        return box;
+    }
+    private TextView label(LinearLayout parent, String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setPadding(0,dp(3),0,dp(5));
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        parent.addView(t,WRAP,WRAP);
+        return t;
+    }
+    private Button button(LinearLayout parent, String text, int color, Runnable action) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setText(text);
+        b.setTextSize(16);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinHeight(dp(52));
+        b.setMinWidth(0);
+        b.setPadding(dp(9),dp(10),dp(9),dp(10));
+        b.setTextColor(color == GOLD ? 0xff322111 : PAPER);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33ffffff),shape(color,15),null));
+        b.setOnClickListener(v -> action.run());
+        boolean horizontal = parent.getOrientation() == LinearLayout.HORIZONTAL;
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(horizontal ? 0 : FULL,WRAP,horizontal ? 1 : 0);
+        p.topMargin = dp(9);
+        if (horizontal && parent.getChildCount()>0) p.leftMargin=dp(8);
+        parent.addView(b,p);
+        return b;
+    }
+    private void control(LinearLayout parent, String id, String label, int color) {
+        button(parent,label,color,() -> session.press(id,null));
+    }
+    private void clearScreen() {
+        content.removeAllViews();
+        footer.removeAllViews();
+    }
+
+    @Override public void status(String message, String digits, boolean canJoin) {
+        clearScreen();
+        previousSlide = null;
+        badge.setTextColor(GOLD);
+        badge.setText(canJoin ? "Семейное шоу" : "Подключение");
+        LinearLayout panel = card();
+        label(panel,canJoin ? "Код пульта" : digits.isEmpty() ? "Связь с экраном" : "Проверка",26,PAPER,true);
+        label(panel,message,17,MUTED,false);
+        if (canJoin) {
+            EditText pin = new EditText(this);
+            pin.setInputType(InputType.TYPE_CLASS_NUMBER);
+            pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+            pin.setHint("00000000");
+            pin.setHintTextColor(0xff698889);
+            pin.setTextColor(PAPER);
+            pin.setTextSize(28);
+            pin.setLetterSpacing(0.13f);
+            pin.setGravity(Gravity.CENTER);
+            pin.setBackground(shape(DARK,15));
+            pin.setSingleLine();
+            pin.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(FULL,dp(70));
+            params.topMargin=dp(12);
+            panel.addView(pin,params);
+            Button pair = button(panel,"Подключиться",GOLD,() -> {
+                String code = pin.getText().toString();
+                if (!code.matches("[0-9]{8}")) { pin.setError("Введите 8 цифр"); return; }
+                getSystemService(InputMethodManager.class).hideSoftInputFromWindow(pin.getWindowToken(),0);
+                session.join(code);
+            });
+            pin.setOnEditorActionListener((v,id,e) -> { pair.performClick(); return true; });
+            label(panel,"Пять цифр на табло нужны игрокам. Код ведущего находится под QR пульта.",14,MUTED,false);
+        } else {
+            if (!digits.isEmpty()) label(panel,digits,46,GOLD,true).setLetterSpacing(.15f);
+            button(panel,"Отменить",TEAL,session::leave);
+        }
+    }
+
+    private void volume(LinearLayout parent, JSONObject audio, String id, String title) {
+        LinearLayout line = row(parent);
+        TextView name = label(line,title,15,PAPER,false);
+        name.setWidth(dp(113));
+        SeekBar bar = new SeekBar(this);
+        bar.setContentDescription(title);
+        bar.setMax(100);
+        bar.setProgress(audio.optInt(id));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onProgressChanged(SeekBar s,int progress,boolean user) {}
+            public void onStopTrackingTouch(SeekBar s) { session.press(id,s.getProgress()); }
+        });
+        line.addView(bar,new LinearLayout.LayoutParams(0,dp(50),1));
+    }
+
+    @Override public void render(JSONObject view) throws JSONException {
+        int position = scroll.getScrollY();
+        clearScreen();
+        badge.setText("●  На связи");
+        badge.setTextColor(MINT);
+        LinearLayout panel = card();
+        String title = view.optString("title");
+        String subtitle = view.optString("subtitle");
+        String slide = subtitle + title;
+        if (!subtitle.isEmpty()) label(panel,subtitle,14,GOLD,true);
+        label(panel,title,title.length()>55 ? 20 : 25,PAPER,true);
+        if (view.has("body")) label(panel,view.getString("body"),16,MUTED,false);
+        if (view.has("answer")) label(panel,"Только вам · "+view.getString("answer"),17,GOLD,true);
+        JSONArray actions = view.getJSONArray("actions");
+        boolean home = false;
+        LinearLayout cells = null;
+        for (int i=0;i<actions.length();i++) {
+            JSONObject item = actions.getJSONObject(i);
+            String id = item.getString("id"), kind = item.getString("kind");
+            if (id.equals("menu")) { home = true; continue; }
+            boolean cell = kind.equals("cell");
+            if (cell && (cells == null || cells.getChildCount()==2)) cells = row(panel);
+            int color = kind.equals("main") ? GOLD : kind.equals("quiet") ? DARK :
+                    id.equals("mandarin") ? 0xffa14315 : TEAL;
+            control(cell ? cells : panel,id,item.getString("label"),color);
+        }
+        JSONObject audio = view.optJSONObject("audio");
+        if (audio != null) {
+            LinearLayout sound = card();
+            label(sound,"Звук на экране",19,PAPER,true);
+            String track = audio.optString("track");
+            if (!track.isEmpty()) {
+                label(sound,track,15,MUTED,false);
+                LinearLayout transport = row(sound);
+                control(transport,"prev-track","Назад",TEAL);
+                control(transport,"toggle-music",audio.optBoolean("paused") ? "Играть" : "Пауза",TEAL);
+                control(transport,"next-track","Вперёд",TEAL);
+            } else label(sound,"Добавьте плейлист на ноутбуке.",15,MUTED,false);
+            volume(sound,audio,"background","Музыка");
+            volume(sound,audio,"effects","Ролики и песни");
+        }
+        {
+            LinearLayout sound = card();
+            boolean editing = view.optBoolean("editor");
+            control(sound,"editor",editing ? "Вернуть режим зрителя" : "Режим редактора",editing ? GOLD : TEAL);
+            if (editing) label(sound,"На экране доступны кнопка ведущего и замена роликов в «Битве поколений».",14,MUTED,false);
+        }
+        button(content,"Отключить пульт",DARK,() -> new AlertDialog.Builder(this)
+                .setMessage("Отключить пульт от экрана?").setNegativeButton("Отмена",null)
+                .setPositiveButton("Отключить",(d,w) -> session.leave()).show());
+        control(footer,"voice",view.optBoolean("speaking") ? "Остановить" : "▶  Ведущий",GOLD);
+        if (home) control(footer,"menu","К конкурсам",TEAL);
+        boolean same = slide.equals(previousSlide);
+        previousSlide = slide;
+        scroll.post(() -> scroll.scrollTo(0,same ? position : 0));
+    }
+}

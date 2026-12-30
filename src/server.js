@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { createReadStream, readdirSync, statSync } from 'node:fs'
 import { pipeline } from 'node:stream'
-import { extname } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import QRCode from 'qrcode'
@@ -55,6 +55,15 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     if (path === '/health') {
       res.setHeader('Content-Type','application/json')
       return res.end(JSON.stringify({release, ok: !!files.get('/index.html') && count.get().n >= 0}))
+    }
+    // Signed downloads are provisioned separately from the application's Git history.
+    if (dbPath !== ':memory:' && (path === '/mandarin-remote.apk' || path === '/.well-known/assetlinks.json')) {
+      const apk = path === '/mandarin-remote.apk'
+      const file = join(dirname(dbPath), 'android-downloads', apk ? 'mandarin-remote.apk' : 'assetlinks.json')
+      const info = statSync(file, {throwIfNoEntry:false})
+      if (!info?.isFile()) return res.writeHead(404).end()
+      if (apk) res.setHeader('Content-Disposition', 'attachment; filename="mandarin-remote.apk"')
+      return sendFile(req,res,{file,size:info.size,type:apk ? 'application/vnd.android.package-archive' : 'application/json'})
     }
     const asset = path === '/' ? '/index.html' : path
     if (!files.has(asset)) return res.writeHead(404).end()

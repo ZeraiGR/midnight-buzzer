@@ -28,6 +28,8 @@ function render(view) {
     window.scrollTo(0,0)
   }
   el('sound').hidden = !view.audio
+  el('editor').textContent = view.editor ? 'Вернуть режим зрителя' : 'Режим редактора'
+  el('editor').setAttribute('aria-pressed',String(!!view.editor))
   if (view.audio) {
     el('track').textContent = view.audio.track || 'Добавьте плейлист на общем экране.'
     el('transport').hidden = !view.audio.track

@@ -45,7 +45,7 @@ el('meme').innerHTML = `
   <video playsinline preload="auto" aria-label="Видеошутка"></video>
   <div class="meme-actions">
     <button id="meme-replay">Ещё раз</button>
-    <label class="choose-meme">Своё видео<input id="meme-file" type="file" accept="video/*"></label>
+    <label class="choose-meme" hidden>Своё видео<input id="meme-file" type="file" accept="video/*" disabled></label>
     <button id="meme-reset" hidden>Вернуть оригинал</button>
   </div>
   <p id="meme-error" role="status"></p>`
@@ -317,7 +317,7 @@ export function showMeme(index) {
   selected = index
   el('meme').hidden = false
   document.body.classList.add('has-meme')
-  el('meme-reset').hidden = !replacements.has(index)
+  el('meme-reset').hidden = el('meme-file').disabled || !replacements.has(index)
   prepareMeme(index)
   video.onloadeddata = () => {
     if (el('meme').hidden) return
@@ -343,7 +343,13 @@ export function leaveRound() {
 }
 
 el('meme-replay').onclick = replay
+export function setVideoEditor(enabled) {
+  const input = el('meme-file')
+  input.disabled = input.parentElement.hidden = !enabled
+  el('meme-reset').hidden = !enabled || !replacements.has(selected)
+}
 el('meme-file').onchange = e => {
+  if (e.target.disabled) return
   const file = e.target.files[0]
   if (!file) return
   if (replacements.has(selected)) URL.revokeObjectURL(replacements.get(selected))
@@ -352,6 +358,7 @@ el('meme-file').onchange = e => {
   showMeme(selected)
 }
 el('meme-reset').onclick = () => {
+  if (el('meme-file').disabled) return
   URL.revokeObjectURL(replacements.get(selected))
   replacements.delete(selected)
   showMeme(selected)
@@ -359,12 +366,17 @@ el('meme-reset').onclick = () => {
 
 // Separate local recordings take priority over matches in the background playlist.
 const clip = el('song-clip')
-const normal = name => ' ' + name.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g, ' ').trim() + ' '
+const normal = name => ' ' + name.normalize('NFC').toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g, ' ').trim() + ' '
 let answers = [], changed = false, clipUrl, endTimer
 function recording(i) {
   const [first, second] = songs[i].solution.split(' — ')
   const title = normal(second.startsWith('«') ? first : second)
-  return answers[i] || queue.find(track => normal(track.title).includes(title))?.file
+  return answers[i] || queue.find(track => normal(track.title).replace(' 5 минут ', ' пять минут ').includes(title))?.file
+}
+
+export function songNotice(i) {
+  if (i < 0) return 'Записей для конкурса · ' + el('ready-count').textContent
+  return recording(i) ? '' : 'Для этой песни нет файла. На общем экране откройте «Музыка» → «Угадай песню» и выберите запись.'
 }
 
 function listAnswers() {
@@ -431,10 +443,7 @@ playlistStorage(undefined, 'answers').then(saved => {
 
 export function playAnswer(i) {
   const file = recording(i)
-  if (!file) {
-    el('feedback').textContent = 'Записи нет в «Музыке». Споём сами?'
-    return
-  }
+  if (!file) return
   const start = songs[i].start
   const fail = () => {
     if (document.body.dataset.scene === 'songs' && !el('solution').hidden) {

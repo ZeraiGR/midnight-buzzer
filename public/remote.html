@@ -21,6 +21,7 @@
       <input id="code" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" placeholder="8 цифр с экрана" aria-label="Код пульта">
       <button class="main">Далее</button>
     </form>
+    <a class="download" href="./mandarin-remote.apk" download>Скачать пульт для Android · APK</a>
   </section>
   <main hidden>
     <section>
@@ -41,6 +42,7 @@
       <label>Музыка <input id="background" type="range" min="0" max="100"></label>
       <label>Ролики и песни <input id="effects" type="range" min="0" max="100"></label>
     </section>
+    <button id="editor" data-id="editor" aria-pressed="false">Режим редактора</button>
     <button id="leave">Отключить пульт</button>
     <footer><button data-id="voice" id="speak">Ведущий</button><button data-id="menu" id="home">К конкурсам</button></footer>
   </main>

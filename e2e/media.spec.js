@@ -173,7 +173,16 @@ test('Reveal plays the meme, background continues after it ends, replay and navi
   await playing(track)
 })
 
-test('Presenter speaks on request, respects the slide and uses local takes', async ({page}) => {
+async function enableEditor(page, phone) {
+  await page.click('#pair-start')
+  await expect(page.locator('#pair a')).toBeVisible()
+  await phone.goto(await page.getAttribute('#pair a','href'))
+  await page.click('#pair .approve')
+  await phone.click('#editor')
+  await expect(page.locator('#presenter')).toBeVisible()
+}
+
+test('Presenter speaks on request, respects the slide and uses local takes', async ({page,browser}) => {
   await page.addInitScript(() => {
     window.reads = []
     localStorage.setItem('mandarin-host', 'Елена')
@@ -189,6 +198,8 @@ test('Presenter speaks on request, respects the slide and uses local takes', asy
   await page.goto('/example.html')
   const mic = page.locator('#presenter')
   const reads = () => page.evaluate(() => window.reads)
+  const phone = await browser.newPage()
+  await enableEditor(page, phone)
   expect(await reads()).toEqual([])
   await mic.click()
   expect((await reads())[0]).toEqual(['Елена',expect.stringContaining('Добрый вечер')])
@@ -221,12 +232,13 @@ test('Presenter speaks on request, respects the slide and uses local takes', asy
   await expect(mic).toHaveAttribute('aria-pressed','false')
   await mic.click()
   expect((await reads())[5][1]).toContain('Подключайтесь')
+  await phone.close()
 })
 
 test('Matching playlist track starts on reveal and stops at the next slide', async ({page}) => {
   await page.goto('/example.html')
   await page.click('#open-player')
-  await page.setInputFiles('#playlist-files',[silence('bed.wav',60),silence('01 - Пять минут.wav',50)])
+  await page.setInputFiles('#playlist-files',[silence('bed.wav',60),silence('01 - 5 минут.wav',50)])
   await expect(page.locator('#ready-count')).toHaveText('1 из 8')
   await page.click('#close-player')
   await page.click('[data-game=songs]')
@@ -240,7 +252,7 @@ test('Matching playlist track starts on reveal and stops at the next slide', asy
   await playing(page.locator('#background-track'))
 })
 
-test('Default voice plays a recorded line without system TTS and stops on navigation', async ({page}) => {
+test('Default voice plays a recorded line without system TTS and stops on navigation', async ({page,browser}) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'speechSynthesis', {value:undefined})
     window.Audio = class extends Audio { constructor(src) { super(src); window.take = this } }
@@ -252,6 +264,8 @@ test('Default voice plays a recorded line without system TTS and stops on naviga
   })
   await page.goto('/example.html')
   const mic = page.locator('#presenter')
+  const phone = await browser.newPage()
+  await enableEditor(page, phone)
   expect(requests).toEqual([])
   await mic.click()
   await page.waitForFunction(() => window.take?.currentTime > 0)
@@ -261,14 +275,18 @@ test('Default voice plays a recorded line without system TTS and stops on naviga
   expect(await page.evaluate(() => window.take.paused)).toBe(true)
   await page.click('#next')
   await mic.click()
-  await page.waitForFunction(() => window.take.src.endsWith('/song-1.mp3') && window.take.currentTime > 0)
+  await page.waitForFunction(() => window.take.src.includes('/song-1.mp3') && window.take.currentTime > 0)
+  expect(await page.evaluate(() => window.take.playbackRate)).toBeCloseTo(0.93)
   expect(requests.at(-1)).toBe('/voice/song-1.mp3')
   await mic.click()
   await expect(mic).toHaveAttribute('aria-pressed','false')
   await page.goto('/')
-  await page.click('#voice')
+  await expect(page.locator('#voice')).toBeHidden()
+  await expect(phone.locator('[data-id=create]')).toBeVisible()
+  await phone.click('#speak')
   await page.waitForFunction(() => window.take?.currentTime > 0)
   expect(requests.at(-1)).toBe('/voice/quiz-home.mp3')
+  await phone.close()
 })
 
 test('Remote controls audio on the screen without playing music on the handset', async ({page,browser}) => {

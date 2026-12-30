@@ -42,3 +42,7 @@ footer button { flex:1; min-width:0 }
 #leave { display:block; margin:14px auto; border:0 }
 form { display:flex; gap:8px }
 #code { min-width:0; flex:1; padding:.5em; border:1px solid #76b8aa; border-radius:14px; background:#062d30; color:white; font:inherit; text-align:center }
+#editor { margin-top:12px; width:100%; font-size:.94rem }
+#editor[aria-pressed=true] { background:#ffd16b; color:#34230b }
+.download { display:block; margin-top:1.2em; color:#ffda8f; text-align:center; font-size:.92em }
+#digits:not(:empty) ~ .download { display:none }

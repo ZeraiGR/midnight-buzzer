@@ -19,7 +19,6 @@ if (window === window.top && !room) {
   $('#pair-start').addEventListener('click', () => $('#rules').close())
   setupRemote($('#pair-start'))
 }
-$('#voice').hidden = $('#read-rules').hidden = embedded
 let currentLine
 
 function present(line) {

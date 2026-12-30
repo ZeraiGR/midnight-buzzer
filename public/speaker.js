@@ -71,6 +71,10 @@ export function createSpeaker(button, mix = () => {}) {
     timeout = setTimeout(onError, builtIn ? 10000 : 60000)
     take.onerror = onError
     if (url) {
+      if (builtIn) {
+        take.preservesPitch = true
+        take.playbackRate = role ? 0.97 : 0.93
+      }
       take.onplaying = () => {
         if (playing !== take) return
         clearTimeout(timeout)
@@ -98,7 +102,7 @@ export function createSpeaker(button, mix = () => {}) {
     mix(true)
     if (file) play(role, URL.createObjectURL(file))
     else if (selects[role]?.value) play(role)
-    else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3', true)
+    else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3?v=2', true)
   }
   window.addEventListener('pagehide', stop)
   return {
