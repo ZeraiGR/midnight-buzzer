@@ -47,9 +47,11 @@ el('meme').innerHTML = `
   <a id="hint-source" target="_blank" rel="noopener noreferrer" hidden>
     <img alt="Открыть исходный мем" id="hint-image">
     <span hidden>Открыть мем ↗</span>
+    <output aria-live="polite"></output>
   </a>
   <video playsinline preload="auto" aria-label="Видеошутка"></video>
   <div class="meme-actions">
+    <a id="open-show" hidden>Открыть в окне шоу</a>
     <button id="meme-replay">Ещё раз</button>
     <label class="choose-meme" hidden>Заменить мем<input id="meme-file" type="file" accept="video/*,image/*" disabled></label>
     <button id="meme-reset" hidden>Вернуть оригинал</button>
@@ -385,6 +387,9 @@ export function showMeme(index) {
   const local = replacements.get(index)
   hintStorage.textContent = local ? 'Локальная подсказка' : ''
   const link = el('hint-source')
+  link.querySelector('output').textContent = ''
+  const openShow = el('open-show')
+  openShow.hidden = true
   const image = el('hint-image')
   const youtube = !local && source.startsWith('https://www.youtube.com/')
   const still = local ? local.image : !youtube && source.startsWith('https:')
@@ -408,6 +413,11 @@ export function showMeme(index) {
     if (youtube) {
       const id = new URL(source).searchParams.get('v')
       playerHint = youtubeHint(id, link, {
+        failed:() => {
+          if (!navigator.platform.startsWith('Mac') || navigator.maxTouchPoints > 1 || location.hash.startsWith('#word=')) return
+          openShow.href = 'mandarin-buzzer://word/' + (index + 1)
+          openShow.hidden = false
+        },
         mix:mixBackground, level:() => Number(el('clip-level').value)
       })
     }

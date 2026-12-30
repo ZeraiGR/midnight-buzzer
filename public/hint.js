@@ -1,7 +1,9 @@
 // Keep third-party scripts inside the YouTube frame. Only accept messages from this player.
 const origin = 'https://www.youtube-nocookie.com'
 
-export function youtubeHint(id, poster, {mix, level}) {
+export function youtubeHint(id, poster, {mix, level, failed}) {
+  const status = poster.querySelector('output')
+  status.textContent = 'Загружаем видео…'
   const frame = document.createElement('iframe')
   frame.title = 'Видеоподсказка'
   frame.allow = 'autoplay; encrypted-media; fullscreen'
@@ -13,7 +15,7 @@ export function youtubeHint(id, poster, {mix, level}) {
   const command = (func, ...args) => send({event:'command',func,args})
   const listen = () => send({event:'listening',id:frame.id})
   const handshake = setInterval(listen, 350)
-  const timeout = setTimeout(destroy, 9000)
+  const timeout = setTimeout(() => fail('YouTube не ответил. Проверьте подключение.'), 12000)
 
   function release() {
     clearTimeout(start)
@@ -29,14 +31,21 @@ export function youtubeHint(id, poster, {mix, level}) {
     clearInterval(handshake)
     window.removeEventListener('message', receive)
     frame.remove()
+    status.textContent = ''
     poster.hidden = false
     release()
+  }
+  function fail(message) {
+    if (disposed) return
+    destroy()
+    status.textContent = message
+    failed()
   }
   function receive(event) {
     if (event.origin !== origin || event.source !== frame.contentWindow || disposed) return
     let data
     try { data = JSON.parse(event.data) } catch { return }
-    if (data?.event === 'onError') return destroy()
+    if (data?.event === 'onError') return fail('Не удалось запустить видео YouTube.')
     if (data?.event === 'onReady' || data?.event === 'initialDelivery') {
       if (started) return
       started = true

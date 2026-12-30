@@ -112,16 +112,16 @@ function showRound() {
   }
 }
 
+function startRound(game, first = -1) {
+  menu.hidden = true
+  stage.hidden = false
+  mode = game
+  enterContest(mode)
+  index = first
+  showRound()
+}
 for (const button of menu.querySelectorAll('[data-game]')) {
-  if (!rules[button.dataset.game]) continue
-  button.onclick = () => {
-    menu.hidden = true
-    stage.hidden = false
-    mode = button.dataset.game
-    enterContest(mode)
-    index = -1
-    showRound()
-  }
+  if (rules[button.dataset.game]) button.onclick = () => startRound(button.dataset.game)
 }
 el('back').onclick = () => {
   if (frame.hidden) return back()
@@ -143,4 +143,12 @@ el('reveal').onclick = () => {
   el('reveal').hidden = true
   if (mode === 'songs') playAnswer(index)
   if (mode === 'generations' && index === mainWords - 1) el('bonus').hidden = false
+}
+
+const requestedWord = /^#word=(\d{1,2})$/.exec(location.hash)
+if (requestedWord) {
+  const first = Number(requestedWord[1]) - 1
+  if (first < mainWords && generations[first]?.[1].startsWith('https://www.youtube.com/')) {
+    startRound('generations', first)
+  }
 }
