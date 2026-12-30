@@ -44,9 +44,13 @@ test('Remote pairs once, changes contests, voice, volume and reconnects', async 
   await expect(phone.locator('#title')).toHaveText('Халтурщик')
   await phone.click('[data-id=previous]')
   await expect(phone.locator('#title')).toHaveText('Краш')
-  await phone.locator('#background').evaluate(el => {el.value=24;el.dispatchEvent(new Event('change'))})
+  // Both commands must work before the first network round trip completes.
+  await phone.locator('#background').evaluate(el => {
+    el.value = 24
+    el.dispatchEvent(new Event('change'))
+    document.getElementById('home').click()
+  })
   await expect(page.locator('#bg-level')).toHaveValue('24')
-  await phone.click('#home')
   await expect(phone.locator('[data-id=secret]')).toBeVisible()
   await page.click('#pair-start')
   await page.click('#pair .end')

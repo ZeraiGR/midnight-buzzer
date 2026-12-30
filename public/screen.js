@@ -103,25 +103,28 @@ export function setupRemote(trigger, previous) {
   const code = dialog.querySelector('strong')
   const approve = dialog.querySelector('.approve')
   const revoke = dialog.querySelector('.end')
-  let paired = false, online = false, timer, sent, revision = 0
+  let paired = false, online = false, timer, sent, lastSlide, revision = 0
 
   function sync(force = false) {
     const {view,handlers} = controls(previous)
     const snapshot = JSON.stringify(view)
     if (force || sent !== snapshot) {
+      // Changing volume or starting narration must not invalidate a tap on the same slide.
+      const slide = JSON.stringify([view.title,view.subtitle,view.body,view.answer,view.actions])
+      if (slide !== lastSlide) revision++
+      lastSlide = slide
       sent = snapshot
-      channel.send('state', {view:{...view,revision:++revision}})
+      channel.send('state', {view:{...view,revision}})
     }
     return handlers
   }
 
   const channel = remoteLink('screen', msg => {
     if (msg.type === 'press') {
-      if (!online) return
-      if (dialog.open) return sync(true)
+      if (!online || dialog.open) return
       const handlers = sync()
       if (msg.revision === revision) handlers.get(msg.id)?.(msg.value)
-      sync(true)
+      sync()
       return
     }
     clearInterval(timer)

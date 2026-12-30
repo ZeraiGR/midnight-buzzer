@@ -2,13 +2,12 @@ import { remoteLink } from './remote-link.js'
 
 const el = id => document.getElementById(id)
 const form = document.querySelector('form')
-let revision, pending = false, previousActions
+let revision, previousActions
 const invite = location.hash.slice(1)
 history.replaceState(null, '', location.pathname)
 
 function render(view) {
   revision = view.revision
-  pending = false
   el('intro').hidden = true
   document.querySelector('main').hidden = false
   for (const id of ['title','subtitle','body']) el(id).textContent = view[id] || ''
@@ -64,8 +63,6 @@ const channel = remoteLink('phone', msg => {
 })
 
 function press(id, value) {
-  if (pending) return
-  pending = true
   channel.send('press', {id, value, revision})
 }
 document.addEventListener('click', event => {
