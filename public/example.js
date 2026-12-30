@@ -1,6 +1,7 @@
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, playAnswer, prepareMeme, showMeme, presenter } from './media.js'
 import { partyLine } from './lines.js'
+import { setupRemote } from './screen.js'
 
 // Для другого домена замените адрес игры и задайте PARENT_ORIGIN на сервере.
 const game = new URL('./', location.href)
@@ -56,6 +57,10 @@ const rules = {
 }
 let mode, index
 let preloadTimer
+setupRemote(el('pair-start'), {
+  available: () => !stage.hidden && index >= 0,
+  run: () => { index--; showRound() }
+})
 
 function stopMusic() {
   leaveRound()

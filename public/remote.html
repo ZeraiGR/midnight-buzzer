@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092b32">
+  <meta name="referrer" content="no-referrer">
+  <title>Пульт · Семейное шоу</title>
+  <link rel="icon" href="./mandarin.svg">
+  <link rel="manifest" href="./remote.webmanifest">
+  <link rel="stylesheet" href="./remote.css">
+  <script type="module" src="./remote.js"></script>
+</head>
+<body>
+  <header><img src="./mandarin.svg" alt="" width="42" height="42"><strong>Пульт</strong><span id="status" role="status">Подключение…</span></header>
+  <section id="intro">
+    <h1>Пульт ведущего</h1>
+    <p id="help">На общем экране откройте «Семейное шоу», нажмите «Пульт» и отсканируйте QR камерой телефона.</p>
+    <strong id="digits"></strong>
+    <form hidden>
+      <input id="code" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" placeholder="8 цифр с экрана" aria-label="Код пульта">
+      <button class="main">Далее</button>
+    </form>
+  </section>
+  <main hidden>
+    <section>
+      <small id="subtitle"></small>
+      <h1 id="title"></h1>
+      <p id="body"></p>
+      <p id="answer"></p>
+      <div id="actions"></div>
+    </section>
+    <section id="sound" hidden>
+      <h2>Звук на экране</h2>
+      <p id="track"></p>
+      <div id="transport">
+        <button data-id="prev-track" aria-label="Предыдущий трек">❮</button>
+        <button data-id="toggle-music">Музыка</button>
+        <button data-id="next-track" aria-label="Следующий трек">❯</button>
+      </div>
+      <label>Музыка <input id="background" type="range" min="0" max="100"></label>
+      <label>Ролики и песни <input id="effects" type="range" min="0" max="100"></label>
+    </section>
+    <button id="leave">Отключить пульт</button>
+    <footer><button data-id="voice" id="speak">Ведущий</button><button data-id="menu" id="home">К конкурсам</button></footer>
+  </main>
+</body>
+</html>

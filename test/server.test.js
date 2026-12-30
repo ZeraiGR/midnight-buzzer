@@ -108,3 +108,25 @@ test('QR uses the approved entry URL, unrelated origins are refused', async t =>
   }
   await assert.rejects(app.connect('https://unrelated.example'))
 })
+
+test('The phone cannot approve itself or impersonate the quiz host', async t => {
+  const app = await start()
+  t.after(() => app.close())
+  const screen = await app.connect()
+  const invitation = await screen('remote.open')
+  const phone = await app.connect()
+  const challenge = await phone('remote.scan',{key:invitation.code})
+  assert.equal(challenge.type,'confirm')
+  assert.equal((await screen()).code,challenge.code)
+  const pending = phone('remote.approve')
+  const hosted = await screen('remote.approve')
+  const connected = await pending
+  assert.equal(hosted.type,'ready')
+  assert.equal(connected.type,'ready')
+  assert.notEqual(hosted.key,connected.key)
+  const pressed = phone('remote.press',{id:'voice',revision:4})
+  assert.deepEqual(await screen(), {type:'press',id:'voice',revision:4})
+  const stopped = screen('remote.end')
+  assert.equal((await pressed).type,'ended')
+  assert.equal((await stopped).type,'ended')
+})

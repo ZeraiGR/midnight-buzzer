@@ -176,6 +176,8 @@ test('Reveal plays the meme, background continues after it ends, replay and navi
 test('Presenter speaks on request, respects the slide and uses local takes', async ({page}) => {
   await page.addInitScript(() => {
     window.reads = []
+    localStorage.setItem('mandarin-host', 'Елена')
+    localStorage.setItem('mandarin-announcer', 'Иван')
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
     Object.defineProperty(window, 'speechSynthesis', { value: {
       addEventListener() {},
@@ -236,4 +238,58 @@ test('Matching playlist track starts on reveal and stops at the next slide', asy
   await page.click('#next')
   await expect(clip).toHaveJSProperty('paused',true)
   await playing(page.locator('#background-track'))
+})
+
+test('Default voice plays a recorded line without system TTS and stops on navigation', async ({page}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {value:undefined})
+    window.Audio = class extends Audio { constructor(src) { super(src); window.take = this } }
+  })
+  const requests = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/voice/')) requests.push(path)
+  })
+  await page.goto('/example.html')
+  const mic = page.locator('#presenter')
+  expect(requests).toEqual([])
+  await mic.click()
+  await page.waitForFunction(() => window.take?.currentTime > 0)
+  expect([...new Set(requests)]).toEqual(['/voice/welcome.mp3'])
+  await page.click('[data-game=songs]')
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  expect(await page.evaluate(() => window.take.paused)).toBe(true)
+  await page.click('#next')
+  await mic.click()
+  await page.waitForFunction(() => window.take.src.endsWith('/song-1.mp3') && window.take.currentTime > 0)
+  expect(requests.at(-1)).toBe('/voice/song-1.mp3')
+  await mic.click()
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  await page.goto('/')
+  await page.click('#voice')
+  await page.waitForFunction(() => window.take?.currentTime > 0)
+  expect(requests.at(-1)).toBe('/voice/quiz-home.mp3')
+})
+
+test('Remote controls audio on the screen without playing music on the handset', async ({page,browser}) => {
+  const phone = await browser.newPage()
+  await page.goto('/example.html')
+  await page.click('#open-player')
+  await page.setInputFiles('#playlist-files',[silence('first.wav',60),silence('second.wav',55)])
+  await page.click('#manage-remote')
+  await expect(page.locator('#pair a')).toBeVisible()
+  await phone.goto(await page.getAttribute('#pair a','href'))
+  await page.click('#pair .approve')
+  await expect(phone.locator('#track')).toHaveText('first')
+  await phone.click('[data-id=next-track]')
+  await expect(phone.locator('#track')).toHaveText('second')
+  const track = page.locator('#background-track')
+  await playing(track)
+  await phone.click('[data-id=toggle-music]')
+  await expect(track).toHaveJSProperty('paused',true)
+  await expect(phone.locator('[data-id=toggle-music]')).toHaveText('Играть')
+  await phone.click('[data-id=toggle-music]')
+  await playing(track)
+  await expect(phone.locator('audio,video')).toHaveCount(0)
+  await phone.close()
 })

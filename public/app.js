@@ -1,6 +1,7 @@
 import { connect } from './client.js'
 import { quizLine } from './lines.js'
 import { createSpeaker } from './speaker.js'
+import { setupRemote } from './screen.js'
 
 const $ = selector => document.querySelector(selector)
 if (window === window.top) $('.portrait-frame').hidden = false
@@ -13,6 +14,11 @@ let state
 let errorTimeout
 const embedded = window !== parent && window.name === 'mandarin-contest'
 const speaker = embedded ? null : createSpeaker($('#voice'))
+if (window === window.top && !room) {
+  $('#pair-start').hidden = false
+  $('#pair-start').addEventListener('click', () => $('#rules').close())
+  setupRemote($('#pair-start'))
+}
 $('#voice').hidden = $('#read-rules').hidden = embedded
 let currentLine
 

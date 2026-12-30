@@ -1,0 +1,168 @@
+import { remoteLink } from './remote-link.js'
+
+// Build the phone's buttons and their local handlers together. Never execute selectors from a phone.
+function controls(previous) {
+  const handlers = new Map()
+  const $ = id => document.getElementById(id)
+  const frame = document.querySelector('iframe')
+  const view = {title:'Семейное шоу', subtitle:'Выберите конкурс', actions:[]}
+  const action = (id, label, handler, kind = '') => {
+    handlers.set(id, handler)
+    view.actions.push({id,label,kind})
+  }
+  const button = (node, id, label, kind) => {
+    if (node && !node.disabled && node.getClientRects().length) {
+      action(id, label || node.textContent.trim(), () => node.click(), kind)
+    }
+  }
+  if (frame) {
+    const music = $('background-track')
+    const hasMusic = !$('forget-music').hidden
+    view.audio = {
+      track:hasMusic ? $('track-name').textContent.slice(0,100) : '',
+      paused:music.paused, background:$('bg-level').value, effects:$('clip-level').value
+    }
+    if (hasMusic) {
+      for (const id of ['prev-track','toggle-music','next-track']) handlers.set(id, () => $(id).click())
+    }
+    for (const [command, id] of [['background','bg-level'],['effects','clip-level']]) {
+      handlers.set(command, value => {
+        if (!Number.isInteger(value) || value < 0 || value > 100) return
+        $(id).value = value
+        $(id).dispatchEvent(new Event('input'))
+      })
+    }
+    if ($('player').open) button($('close-player'), 'close-player', 'Закрыть настройки')
+    if (document.body.dataset.scene !== 'menu') button($('back'), 'menu', 'К конкурсам', 'quiet')
+  }
+  const voice = $(frame ? 'presenter' : 'voice')
+  view.speaking = voice.getAttribute('aria-pressed') === 'true'
+  if (!voice.disabled) handlers.set('voice', () => voice.click())
+
+  if (frame?.hidden && !document.querySelector('main').hidden) {
+    const labels = ['Битва поколений','Чей это секрет?','Угадай песню','Мандарин!']
+    document.querySelectorAll('main [data-game]').forEach((el,i) => {
+      button(el,el.dataset.game,labels[i],'contest')
+    })
+  } else if (frame?.hidden) {
+    view.title = $('title').textContent
+    view.subtitle = $('tag').textContent
+    view.body = ($('solution').hidden ? $('text') : $('solution')).textContent
+    button($('reveal'),'reveal',null,'main')
+    button($('next'),'next',null,$('reveal').hidden ? 'main' : '')
+    button($('meme-replay'),'repeat','Повторить мем')
+    if (previous?.available()) action('previous','Назад',previous.run,'quiet')
+  } else {
+    const doc = frame ? frame.contentDocument : document
+    view.title = 'Мандарин!'
+    view.subtitle = 'Подключение…'
+    if (doc?.querySelector('#rules')) {
+      const dialog = doc.querySelector('#confirm[open], #rules[open]')
+      const stage = dialog || doc.querySelector('main')
+      const phase = stage.querySelector('[data-phase]')?.dataset.phase
+      view.title = stage.querySelector('h1,h2')?.textContent || 'Мандарин!'
+      view.subtitle = dialog ? '' : doc.querySelector('#brand').textContent
+      view.body = dialog ? dialog.querySelector('p')?.textContent : stage.querySelector('h2')?.textContent
+      if (phase === 'answering') view.answer = stage.querySelector('details')?.lastChild.textContent
+      if (phase === 'board') view.subtitle = stage.querySelector('.progress strong')?.textContent
+      if (phase === 'lobby') view.body += ' · ' + stage.querySelector('ul').innerText.replaceAll('\n',', ')
+      if (!dialog) {
+        button(doc.querySelector('[data-action=rules]'),'rules','Правила','quiet')
+        if (!frame) button(doc.querySelector('#exit'),'leave','Выйти','quiet')
+      }
+      const allowed = ['create','start','pick','hit','miss','next','reveal','finish','restart','close','confirm-leave','confirm-finish','home']
+      const seen = new Set()
+      for (const node of stage.querySelectorAll('button[data-action]')) {
+        const name = node.dataset.action
+        if (!allowed.includes(name) || seen.has(name)) continue
+        if (name !== 'pick') seen.add(name)
+        button(node, node.dataset.id || name, node.getAttribute('aria-label') || null,
+          name === 'pick' ? 'cell' : node.classList.contains('primary') ? 'main' : '')
+      }
+      if (!doc.querySelector('#error').hidden) view.body = doc.querySelector('#error').textContent
+    }
+  }
+  return {view,handlers}
+}
+
+export function setupRemote(trigger, previous) {
+  const dialog = document.createElement('dialog')
+  dialog.id = 'pair'
+  dialog.setAttribute('aria-label','Пульт ведущего')
+  dialog.innerHTML = `
+    <h2>Пульт ведущего</h2>
+    <p role="status"></p>
+    <a target="_blank" rel="noopener" hidden><img alt="QR для подключения телефона ведущего"></a>
+    <strong></strong>
+    <button class="approve" hidden>Подключить</button>
+    <button class="end" hidden>Отключить пульт</button>
+    <button class="dismiss">Закрыть</button>`
+  document.body.append(dialog)
+  const status = dialog.querySelector('p')
+  const link = dialog.querySelector('a')
+  const code = dialog.querySelector('strong')
+  const approve = dialog.querySelector('.approve')
+  const revoke = dialog.querySelector('.end')
+  let paired = false, online = false, timer, sent, revision = 0
+
+  function sync(force = false) {
+    const {view,handlers} = controls(previous)
+    const snapshot = JSON.stringify(view)
+    if (force || sent !== snapshot) {
+      sent = snapshot
+      channel.send('state', {view:{...view,revision:++revision}})
+    }
+    return handlers
+  }
+
+  const channel = remoteLink('screen', msg => {
+    if (msg.type === 'press') {
+      if (!online) return
+      if (dialog.open) return sync(true)
+      const handlers = sync()
+      if (msg.revision === revision) handlers.get(msg.id)?.(msg.value)
+      sync(true)
+      return
+    }
+    clearInterval(timer)
+    link.hidden = msg.type !== 'invite'
+    approve.hidden = msg.type !== 'confirm'
+    code.textContent = msg.code || ''
+    online = msg.type === 'ready' && msg.online
+    if (msg.type === 'invite') {
+      status.textContent = 'Отсканируйте QR или введите код в пульте. На подключение есть две минуты.'
+      link.href = msg.url
+      link.querySelector('img').src = msg.qr
+    } else if (msg.type === 'confirm') {
+      status.textContent = 'Сверьте цифры на своём телефоне и подтвердите подключение.'
+    } else if (msg.type === 'ended') {
+      paired = false
+      status.textContent = 'Связь завершена. Закройте окно и откройте его снова для нового QR.'
+    } else if (online || msg.type === 'offline' || msg.type === 'ready') {
+      paired = true
+      status.textContent = online ? 'Телефон подключён.' : 'Ждём возвращения телефона…'
+      if (online) {
+        dialog.close()
+        sync(true)
+        timer = setInterval(() => sync(), 250)
+      }
+    }
+    revoke.hidden = !paired
+    trigger.textContent = online ? 'Пульт подключён' : 'Пульт'
+  })
+  trigger.onclick = () => {
+    dialog.showModal()
+    if (paired) return
+    status.textContent = 'Готовим QR…'
+    channel.connect()
+  }
+  dialog.onclose = () => { if (!paired) channel.end() }
+  dialog.querySelector('.dismiss').onclick = () => dialog.close()
+  approve.onclick = () => channel.send('approve')
+  revoke.onclick = () => { channel.end(); dialog.close() }
+  if (channel.saved) {
+    paired = true
+    status.textContent = 'Восстанавливаем связь…'
+    channel.connect()
+  }
+}

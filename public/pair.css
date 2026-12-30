@@ -1,0 +1,11 @@
+#pair-start { display:block; margin-top:1.15em; padding:.45em 1em; font-size:max(.82em,16px); border-radius:2em; background:#0b484d; color:#ffdf92; border:1px solid #ffdc8a88 }
+#pair-start::before { content:''; display:inline-block; width:.54em; height:.86em; border:2px solid; border-radius:.2em; margin-right:.5em; vertical-align:-.1em; box-shadow:inset 0 -3px #ffdf9280 }
+#rules #pair-start { display:inline-block; margin:0 }
+#pair { margin:auto; width:min(92vw,450px); max-width:92vw; max-height:94dvh; padding:24px; background:#0b3940; color:#fff5d5; border:1px solid #ffd078aa; border-radius:24px; text-align:center; font:500 17px/1.35 Rubik,system-ui,sans-serif }
+#pair::backdrop { background:#011923c9; backdrop-filter:blur(8px) }
+#pair h2 { font-size:1.32em; margin:0 }
+#pair p { margin:1em 0; font-size:1em }
+#pair img { width:min(100%,32vh,260px); border-radius:14px }
+#pair strong { display:block; font-size:1.75em; letter-spacing:.14em; color:#ffdc81; margin:.35em 0 }
+#pair button { padding:.64em .85em; font:inherit; border-radius:16px; margin:.2em; background:#165655; color:inherit; border:1px solid #ffffff44 }
+#pair .approve { background:#ffd166; color:#322210; font-weight:700 }

@@ -8,9 +8,10 @@ import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import QRCode from 'qrcode'
 import { createGame, apply, view } from './game.js'
+import { remoteControl } from './remote.js'
 
 const ttl = 12 * 60 * 60 * 1000
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg' }
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.webmanifest':'application/manifest+json' }
 
 function sendFile(req, res, { file, size, type }) {
   res.setHeader('Content-Type', type)
@@ -59,7 +60,8 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     if (!files.has(asset)) return res.writeHead(404).end()
     sendFile(req, res, files.get(asset))
   })
-  const sockets = new WebSocketServer({noServer:true, maxPayload:2048})
+  const remote = remoteControl()
+  const sockets = new WebSocketServer({noServer:true, maxPayload:8192})
   server.on('upgrade', (req, stream, head) => {
     const entry = alternate && req.headers.origin === alternate.origin ? alternate : base
     const origin = entry?.origin || 'http://' + req.headers.host
@@ -127,7 +129,12 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
       budget = Math.min(20, budget + (now-last)/200) - 1
       last = now
       if (budget < 0) return ws.close(1008)
-      try { handle(ws, JSON.parse(data), origin) }
+      if (data.length > 2048 && ws.remote?.screen !== ws) return ws.close(1009)
+      try {
+        const msg = JSON.parse(data)
+        if (!ws.actor && (ws.remote || msg?.type?.startsWith?.('remote.'))) return remote(ws, msg, origin)
+        handle(ws, msg, origin)
+      }
       catch (error) {
         const message = error.constructor === Error && !error.code ? error.message : 'Не удалось обработать ход.'
         ws.send(JSON.stringify({type:'error', message}))

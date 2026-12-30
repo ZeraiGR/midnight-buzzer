@@ -23,6 +23,7 @@ el('media-panel').innerHTML = `
     <p id="storage-note" role="status"></p>
     <button id="forget-music" hidden>Удалить плейлист из браузера</button>
     <p id="player-feedback" role="status"></p>
+    <button id="manage-remote">Пульт ведущего</button>
     <details>
       <summary>Угадай песню · <span id="ready-count"></span></summary>
       <p class="player-note">Песни из плейлиста подбираются по названию. Для замены нажмите на нужную строку. Отдельные записи для конкурса сохраняются в этом браузере и не играют фоном.</p>
@@ -32,9 +33,9 @@ el('media-panel').innerHTML = `
     </details>
     <details>
       <summary>Голоса ведущего</summary>
-      <label class="volume">Ведущий<select data-voice="mandarin-host"></select></label>
-      <label class="volume">Диктор<select data-voice="mandarin-announcer"></select></label>
-      <p class="player-note">В списке доступны русские голоса устройства. Диктор читает отдельные шутки и объявления.</p>
+      <label class="volume">Ведущий<select data-voice="mandarin-host" data-name="Евгений"></select></label>
+      <label class="volume">Диктор<select data-voice="mandarin-announcer" data-name="Айдар"></select></label>
+      <p class="player-note">Евгений ведёт игру, Айдар читает шуточные объявления. Вместо них можно выбрать русские голоса устройства.</p>
       <label class="choose-music">Выбрать реплики<input id="recordings" type="file" accept=".mp3,.m4a,.wav" multiple></label>
       <p class="player-note">Свои записи заменяют голос до перезагрузки. Например, welcome.mp3 для приветствия. Файлы остаются на устройстве.</p>
       <p id="recording-count" role="status"></p>
@@ -103,6 +104,10 @@ el('bg-level').oninput = e => { if (context) fade(bed, e.target.value / 100, 0.0
 el('clip-level').oninput = e => { if (context) fade(clips, e.target.value / 100, 0.08) }
 el('open-player').onclick = () => player.showModal()
 el('close-player').onclick = () => player.close()
+el('manage-remote').onclick = () => {
+  player.close()
+  el('pair-start').click()
+}
 
 function updatePlayer() {
   const stopped = music.paused

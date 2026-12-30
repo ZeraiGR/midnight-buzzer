@@ -12,7 +12,7 @@ export function createSpeaker(button, mix = () => {}) {
     selects.forEach(select => {
       let saved = select.value
       try { saved ||= localStorage.getItem(select.dataset.voice) } catch {}
-      select.replaceChildren(new Option('Авто', ''), ...list.map(v => new Option(v.name, v.voiceURI)))
+      select.replaceChildren(new Option(select.dataset.name + ' · шоу', ''), ...list.map(v => new Option(v.name, v.voiceURI)))
       if (list.some(v => v.voiceURI === saved)) select.value = saved
       select.onchange = () => {
         try { localStorage.setItem(select.dataset.voice, select.value) } catch {}
@@ -40,7 +40,9 @@ export function createSpeaker(button, mix = () => {}) {
     playing = null
     if (previous instanceof Audio) {
       previous.pause()
-      URL.revokeObjectURL(previous.src)
+      if (previous.src.startsWith('blob:')) URL.revokeObjectURL(previous.src)
+      previous.removeAttribute('src')
+      previous.load()
     } else synth.cancel()
     mix(false)
     button.setAttribute('aria-pressed', 'false')
@@ -53,23 +55,30 @@ export function createSpeaker(button, mix = () => {}) {
     timeout = setTimeout(() => { feedback.hidden = true }, 12000)
   }
 
-  button.onclick = () => {
-    if (!line || playing) return stop()
-    stop()
-    const file = files.get(line.id)
-    if (!file && (!synth || !window.SpeechSynthesisUtterance)) return failed()
-    const take = playing = file ? new Audio(URL.createObjectURL(file)) : new SpeechSynthesisUtterance(line.text)
-    button.setAttribute('aria-pressed', 'true')
-    mix(true)
-    const onError = () => { if (playing === take) failed() }
+  function play(role, url, builtIn = false) {
+    if (!url && (!synth || !window.SpeechSynthesisUtterance)) return failed()
+    const take = playing = url ? new Audio(url) : new SpeechSynthesisUtterance(line.text)
+    const onError = () => {
+      if (playing !== take) return
+      if (!builtIn) return failed()
+      clearTimeout(timeout)
+      take.pause()
+      take.removeAttribute('src')
+      take.load()
+      play(role)
+    }
     const onEnd = () => { if (playing === take) stop() }
-    timeout = setTimeout(onError, 60000)
+    timeout = setTimeout(onError, builtIn ? 10000 : 60000)
     take.onerror = onError
-    if (file) {
+    if (url) {
+      take.onplaying = () => {
+        if (playing !== take) return
+        clearTimeout(timeout)
+        timeout = setTimeout(onEnd, 60000)
+      }
       take.onended = onEnd
       take.play().catch(onError)
     } else {
-      const role = line.official ? 1 : 0
       const list = voices()
       const voice = list.find(v => v.voiceURI === selects[role]?.value) || list[role] || list[0]
       if (voice) take.voice = voice
@@ -79,6 +88,17 @@ export function createSpeaker(button, mix = () => {}) {
       take.onend = onEnd
       synth.speak(take)
     }
+  }
+  button.onclick = () => {
+    if (!line || playing) return stop()
+    stop()
+    const role = line.official ? 1 : 0
+    const file = files.get(line.id)
+    button.setAttribute('aria-pressed', 'true')
+    mix(true)
+    if (file) play(role, URL.createObjectURL(file))
+    else if (selects[role]?.value) play(role)
+    else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3', true)
   }
   window.addEventListener('pagehide', stop)
   return {

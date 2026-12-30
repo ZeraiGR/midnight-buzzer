@@ -27,3 +27,21 @@ test('The speaker never reads the private answer while judging', () => {
     assert.equal(text.includes(current.answer),phase === 'result')
   }
 })
+
+test('A complete set of host recordings covers all cards and contests', async () => {
+  const {cards} = await import('../src/cards.js')
+  const {readdirSync} = await import('node:fs')
+  const lines = ['menu','scores','secret','generations','songs'].map(mode => partyLine(mode))
+  lines.push(partyLine('secret',0),quizLine(),quizLine(null,true))
+  for (const [mode, items] of Object.entries({generations, songs})) {
+    items.forEach((card,i) => lines.push(partyLine(mode,i),partyLine(mode,i,true)))
+  }
+  for (const phase of ['lobby','rules','answering','final']) lines.push(quizLine({phase}))
+  for (let round=1;round<=6;round++) lines.push(quizLine({phase:'board',round}))
+  for (const current of cards) {
+    for (const reaction of ['',current.miss]) lines.push(quizLine({phase:'question',current,reaction}))
+    for (const buzzer of [null,'host']) lines.push(quizLine({phase:'result',current,buzzer}))
+  }
+  const recordings = readdirSync(new URL('../public/voice/',import.meta.url)).filter(f => f.endsWith('.mp3'))
+  assert.deepEqual(recordings.sort(),lines.map(l => l.id + '.mp3').sort())
+})
