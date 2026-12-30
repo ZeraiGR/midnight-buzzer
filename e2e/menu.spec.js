@@ -42,6 +42,27 @@ test('A failed embed leaves the original poster and replay keeps the answer hidd
   await expect(page.locator('#youtube-hint')).toHaveCount(0)
 })
 
+test('A slow image never shows the previous word’s hint', async ({page}) => {
+  await stubHints(page)
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  await page.route('**/word-hints/02.jpg', async route => {
+    await pending
+    await route.fallback()
+  })
+  await page.goto('/example.html')
+  await page.click('[data-game=generations]')
+  await page.click('#next')
+  await page.locator('#hint-image').evaluate(img => img.decode())
+  try {
+    await page.click('#next')
+    await expect(page.locator('#title')).toHaveText('Халтурщик')
+    await expect(page.locator('#hint-image')).toBeHidden({timeout:500})
+  } finally { release() }
+  await page.locator('#hint-image').evaluate(img => img.decode())
+  await expect(page.locator('#hint-image')).toBeVisible()
+})
+
 test('Four contests, alternating turns and a local music clip', async ({page}) => {
   await stubHints(page)
   await page.setViewportSize({width:375,height:720})

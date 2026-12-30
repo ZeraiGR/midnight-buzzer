@@ -357,6 +357,9 @@ export function showMeme(index) {
     link.href = local?.url || source
     link.title = youtube ? 'Открыть ролик на YouTube' : 'Открыть мем'
     image.hidden = false
+    // Keep the space reserved while the browser replaces the previous bitmap.
+    image.style.visibility = 'hidden'
+    image.onload = () => { image.style.visibility = '' }
     image.onerror = () => {
       image.hidden = true
       link.querySelector('span').hidden = false
