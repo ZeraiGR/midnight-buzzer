@@ -15,7 +15,7 @@
     <img id="portrait" src="./portrait.png" alt="Владимир Путин">
   </a>
   <header>
-    <div class="brand">
+    <a class="brand" href="./example.html">
       <svg viewBox="0 0 52 46" width="46" height="42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
         <path d="M16 3L25 12L37 1M14 39L12 43M38 39L40 43"/>
         <rect x="3" y="12" width="46" height="27" rx="8"/>
@@ -23,25 +23,27 @@
         <path d="M42 21h.1M42 27h.1M17 25q5 7 10 0"/>
       </svg>
       <span id="brand">Семейное шоу</span>
-    </div>
+    </a>
     <nav>
-      <button id="voice" aria-pressed="false" hidden>Озвучка</button>
+      <button id="voice" aria-pressed="false" hidden>Ведущий</button>
       <button data-action="rules" class="rules">Правила</button>
       <button id="exit" data-action="leave" hidden>Выйти</button>
     </nav>
   </header>
+  <div id="speech-feedback" role="status" hidden></div>
   <main></main>
   <dialog id="rules" aria-labelledby="rules-title">
     <button class="close" data-action="close" aria-label="Закрыть">×</button>
     <h2 id="rules-title">Как играть</h2>
     <ol>
-      <li>Откройте игру на общем экране. Выберите ведущего, который будет управлять табло.</li>
+      <li>Откройте игру на общем экране. В комнате могут играть до 12 человек или команд. Выберите ведущего, который будет управлять табло.</li>
       <li>Наведите камеру телефона на QR-код и введите имя. Можно играть командами с одним телефоном на команду.</li>
       <li id="series">В игре 6 раундов по 12 вопросов. В каждом раунде 4 новые темы, а очки копятся всю игру. Отведите около 45 минут. Завершить игру раньше можно на табло.</li>
       <li>Ведущий выбирает тему и цену. Знаете ответ? Жмите кнопку на телефоне. Кто первым успел, отвечает вслух.</li>
       <li>За верный ответ прибавляем цену вопроса, за промах столько же вычитаем. Остальные получают шанс на перехват.</li>
       <li>Побеждает тот, у кого больше очков. При равном лучшем счёте делим победу!</li>
     </ol>
+    <button id="read-rules">Ведущий</button>
     <button data-action="close" class="primary">Понятно</button>
   </dialog>
   <dialog id="confirm">

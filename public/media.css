@@ -42,3 +42,11 @@
 .credits { color:#fff6dd; background:#0b283e; max-width:42em; padding:6vw; margin:auto; font:1.2rem/1.6 system-ui }
 .credits a { color:#ffdc88 }
 @media(max-width:500px) { #player { font-size:16px } .volume { grid-template-columns:42% 1fr } }
+#player details { border-top:1px solid #fff3; margin-top:.8em; padding-top:.7em }
+#player summary { cursor:pointer; font-weight:600; color:#ffe19b }
+#player select { min-width:0; border-radius:.6em; padding:.5em; font:inherit }
+#player details .choose-music { margin-top:.7em }
+#answers { margin:.6em 0; display:grid; gap:.4em }
+#answers label { text-align:left; border:1px solid #cfefff47; background:#123750; color:inherit; font-weight:500; font-size:.9em }
+#answers small { display:block; font-size:.9em; color:#ffd18e; overflow-wrap:anywhere }
+#answers .ready { color:#85f3bd }

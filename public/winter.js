@@ -43,7 +43,9 @@ function layout() {
   const spruce = tree.getBoundingClientRect()
   width = bounds.width
   height = bounds.height
-  origin = { x:spruce.left - bounds.left, y:spruce.top - bounds.top, scale:spruce.width / 360 }
+  // The SVG has extra space above the star. Anchor the lights to the foot of the tree.
+  const scale = spruce.width / 360
+  origin = { x:spruce.left - bounds.left, y:spruce.bottom - bounds.top - 640 * scale, scale }
   const ratio = Math.min(devicePixelRatio, 1.5)
   canvas.width = width * ratio
   canvas.height = height * ratio

@@ -24,7 +24,7 @@ body {
 }
 [hidden] { display:none !important }
 h1,h2,p,ol,ul { margin:0 }
-h1,h2,.brand,.board strong,.board button,footer,.buzz,aside b {
+h1,h2,.brand,.board strong,.board button,.buzz,aside b {
   font-family:Unbounded,sans-serif;
   line-height:1.17;
   letter-spacing:-.012em;
@@ -56,9 +56,11 @@ button:active:enabled { transform:translateY(3px) }
 }
 .play:before { content:''; display:inline-block; border:.43em solid transparent; border-left:.7em solid; margin:0 .16em -.04em 0 }
 .text { background:none; border:none; font-size:.86rem; text-decoration:underline; text-underline-offset:.2em }
-header,.brand,nav,.actions,footer,.eyebrow,ul,.ranking { display:flex; align-items:center; gap:1rem }
+header,.brand,nav,.actions,.eyebrow,ul,.ranking { display:flex; align-items:center; gap:1rem }
 header { padding:clamp(16px,4vh,60px) 0; justify-content:space-between; font-size:.86rem }
-.brand { font-weight:700; gap:.68rem; min-width:0 }
+.brand { font-weight:700; gap:.68rem; min-width:0; color:inherit; text-decoration:none }
+.brand[href]:hover { color:var(--gold) }
+.brand[hidden] + nav { margin-left:auto }
 .brand svg { flex:none; width:2.55em }
 nav { gap:.6em }
 nav button { padding:.45em 1em; border:1px solid #ffefc96b; border-radius:3em }
@@ -68,7 +70,7 @@ main { flex:1; display:flex; flex-direction:column; justify-content:center; padd
 .hero { display:grid; grid-template-columns:55% 45%; align-items:center; flex:1 }
 .hero section { position:relative; z-index:1; padding-bottom:2vh }
 .eyebrow { color:var(--gold); text-transform:uppercase; letter-spacing:.18em; font-weight:650; font-size:.9rem; gap:.72em }
-.eyebrow:before,.eyebrow:after,footer span+span:before { content:'✦'; font-size:1.4em; color:var(--gold) }
+.eyebrow:before,.eyebrow:after { content:'✦'; font-size:1.4em; color:var(--gold) }
 .hero h1 {
   font-size:6.18vw;
   letter-spacing:-.02em;
@@ -82,9 +84,6 @@ main { flex:1; display:flex; flex-direction:column; justify-content:center; padd
 .actions { flex-wrap:wrap }
 .mascot { display:block; width:clamp(140px,26vh,360px) }
 .hero .mascot { width:107%; margin-left:-5%; filter:drop-shadow(0 10px 24px #002c265e) }
-footer { justify-content:center; font-size:.72rem; color:#f6e8bf; letter-spacing:.025em; font-weight:500; gap:1.6em }
-footer:before,footer:after { content:''; flex:1; height:1px; background:#fff1cc54 }
-footer span+span:before { margin-right:1em; vertical-align:middle }
 form { display:grid; grid-template-columns:4fr 6fr; gap:1em; max-width:23em; margin-top:1.6em }
 label { font-size:.88rem; font-weight:550 }
 input { width:100%; margin-top:.4em; background:#fff4d8; color:var(--ink); padding:.75em; font-size:1rem; font-weight:450 }
@@ -98,7 +97,7 @@ dialog ol,dialog p { margin:1em 0 }
 dialog ol { padding-left:1.6em }
 dialog li { margin-bottom:.6em }
 dialog li::marker { color:var(--gold); font-weight:700 }
-#status,#error { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); z-index:5; border-radius:1em; background:var(--cream); color:var(--ink); padding:.6em 1em; text-align:center; width:max-content; max-width:95vw }
+#status,#error,#speech-feedback { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); z-index:5; border-radius:1em; background:var(--cream); color:var(--ink); padding:.6em 1em; text-align:center; width:max-content; max-width:95vw }
 #error { background:#ae2318; color:white }
 
 .stage { display:flex; flex-direction:column; align-items:center; gap:1.2rem; text-align:center; overflow-wrap:anywhere }
@@ -155,8 +154,6 @@ summary { font-size:.8em }
   .hero:has(form) .mascot { width:min(48vw,25svh) }
   form { text-align:left; margin:1.4em auto 0; gap:.65em }
   form label { grid-column:1/-1 }
-  footer { font-size:clamp(.56rem,2.6vw,.76rem); gap:.8em }
-  footer span+span:before { margin-right:.6em }
   .stage { gap:1rem }
   .progress,.board-actions,.board-actions .text { font-size:clamp(.7rem,3.35vw,.86rem); gap:.7em }
   .stage h1 { font-size:clamp(1.2rem,5.5vw,1.8rem) }

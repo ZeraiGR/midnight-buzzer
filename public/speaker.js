@@ -1,0 +1,92 @@
+const voices = () => window.speechSynthesis?.getVoices().filter(v => /^ru(-|_|$)/i.test(v.lang)) || []
+
+export function createSpeaker(button, mix = () => {}) {
+  const synth = window.speechSynthesis
+  const feedback = document.getElementById('speech-feedback')
+  const files = new Map()
+  const selects = [...document.querySelectorAll('[data-voice]')]
+  let line, playing, timeout
+
+  function fillVoices() {
+    const list = voices()
+    selects.forEach(select => {
+      let saved = select.value
+      try { saved ||= localStorage.getItem(select.dataset.voice) } catch {}
+      select.replaceChildren(new Option('Авто', ''), ...list.map(v => new Option(v.name, v.voiceURI)))
+      if (list.some(v => v.voiceURI === saved)) select.value = saved
+      select.onchange = () => {
+        try { localStorage.setItem(select.dataset.voice, select.value) } catch {}
+      }
+    })
+  }
+  if (selects.length) {
+    fillVoices()
+    synth?.addEventListener('voiceschanged', fillVoices)
+    const input = document.getElementById('recordings')
+    input.onchange = () => {
+      for (const file of input.files) {
+        if (/\.(mp3|wav|m4a)$/i.test(file.name)) files.set(file.name.replace(/\.[^.]+$/, ''), file)
+      }
+      document.getElementById('recording-count').textContent = 'Файлов в этой вкладке — ' + files.size
+      input.value = ''
+    }
+  }
+
+  function stop() {
+    clearTimeout(timeout)
+    feedback.hidden = true
+    if (!playing) return
+    const previous = playing
+    playing = null
+    if (previous instanceof Audio) {
+      previous.pause()
+      URL.revokeObjectURL(previous.src)
+    } else synth.cancel()
+    mix(false)
+    button.setAttribute('aria-pressed', 'false')
+  }
+
+  function failed() {
+    stop()
+    feedback.textContent = 'Не удалось включить голос. ' + line.text
+    feedback.hidden = false
+    timeout = setTimeout(() => { feedback.hidden = true }, 12000)
+  }
+
+  button.onclick = () => {
+    if (!line || playing) return stop()
+    stop()
+    const file = files.get(line.id)
+    if (!file && (!synth || !window.SpeechSynthesisUtterance)) return failed()
+    const take = playing = file ? new Audio(URL.createObjectURL(file)) : new SpeechSynthesisUtterance(line.text)
+    button.setAttribute('aria-pressed', 'true')
+    mix(true)
+    const onError = () => { if (playing === take) failed() }
+    const onEnd = () => { if (playing === take) stop() }
+    timeout = setTimeout(onError, 60000)
+    take.onerror = onError
+    if (file) {
+      take.onended = onEnd
+      take.play().catch(onError)
+    } else {
+      const role = line.official ? 1 : 0
+      const list = voices()
+      const voice = list.find(v => v.voiceURI === selects[role]?.value) || list[role] || list[0]
+      if (voice) take.voice = voice
+      take.lang = 'ru-RU'
+      take.rate = role ? 0.92 : 1
+      take.pitch = role ? 0.9 : 1
+      take.onend = onEnd
+      synth.speak(take)
+    }
+  }
+  window.addEventListener('pagehide', stop)
+  return {
+    stop,
+    set(next) {
+      if (line?.id !== next?.id || line?.text !== next?.text) stop()
+      line = next
+      button.disabled = !line
+    }
+  }
+}

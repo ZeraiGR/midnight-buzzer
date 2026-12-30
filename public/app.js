@@ -1,15 +1,36 @@
 import { connect } from './client.js'
+import { quizLine } from './lines.js'
+import { createSpeaker } from './speaker.js'
 
 const $ = selector => document.querySelector(selector)
 if (window === window.top) $('.portrait-frame').hidden = false
+else if (window.name === 'mandarin-contest') $('.brand').hidden = true
 const main = $('main')
 const room = new URLSearchParams(location.search).get('room')
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const mascot = '<img class="mascot" src="./mandarin.svg" alt="">'
 let state
 let errorTimeout
+const embedded = window !== parent && window.name === 'mandarin-contest'
+const speaker = embedded ? null : createSpeaker($('#voice'))
+$('#voice').hidden = $('#read-rules').hidden = embedded
+let currentLine
+
+function present(line) {
+  if (embedded) parent.postMessage({type:'mandarin.slide', version:1, line}, state?.parent || location.origin)
+  else speaker.set(line)
+}
+
+function slide(line) {
+  currentLine = line
+  if (!$('#rules').open) present(line)
+}
+
+$('#read-rules').onclick = () => $('#voice').click()
+$('#rules').onclose = () => present(currentLine)
 
 function home(join) {
+  slide(quizLine(null, join))
   main.className = 'home'
   main.innerHTML = `
     <div class="hero">
@@ -30,8 +51,7 @@ function home(join) {
           </div>`}
       </section>
       ${mascot}
-    </div>
-    <footer><span>До 12 игроков</span><span>72 вопроса</span><span>≈ 45 минут</span></footer>`
+    </div>`
   if (join && !room) $('input').focus()
 }
 
@@ -133,10 +153,12 @@ function render(next) {
   const host = state.role === 'host'
   const {phase, me} = state
   const players = [...state.players].sort((a, b) => b.score - a.score)
+  $('.brand').hidden = false
+  $('.brand').removeAttribute('href')
   $('#brand').textContent = host ? `Код ${state.code}` : players.find(p => p.id === me)?.name
   $('#exit').hidden = false
   $('#series').hidden = state.totalRounds === 1
-  $('#voice').hidden = !host || !('speechSynthesis' in window)
+  slide(quizLine(state))
   $('#error').hidden = true
   if (phase !== 'board') $('#confirm').close()
   main.className = host ? 'host' : 'player'
@@ -170,6 +192,16 @@ function confirm(action) {
 
 home(Boolean(room))
 const client = connect(render, error, online => { $('#status').hidden = online })
+window.addEventListener('message', ({source, origin, data}) => {
+  if (window === parent || source !== parent || data?.type !== 'mandarin.requestMenu' || data.version !== 1) return
+  if (!state) {
+    parent.postMessage({type:'mandarin.left', version:1}, origin)
+    return
+  }
+  if (origin !== (state.parent || location.origin)) return
+  $('#rules').close()
+  confirm('leave')
+})
 document.addEventListener('submit', event => {
   event.preventDefault()
   const form = new FormData(event.target)
@@ -182,7 +214,9 @@ document.addEventListener('click', event => {
   switch (action) {
     case 'join': return home(true)
     case 'home': return home(false)
-    case 'rules': return $('#rules').showModal()
+    case 'rules':
+      present(quizLine({phase:'rules'}))
+      return $('#rules').showModal()
     case 'close': return button.closest('dialog').close()
     case 'leave':
     case 'finish': return confirm(action)

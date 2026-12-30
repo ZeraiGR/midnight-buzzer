@@ -1,5 +1,9 @@
+import { songs } from './rounds.js'
+import { createSpeaker } from './speaker.js'
+
 const el = id => document.getElementById(id)
 el('media-panel').innerHTML = `
+  <audio id="song-clip" preload="metadata"></audio>
   <audio id="background-track" preload="none"></audio>
   <dialog id="player" aria-labelledby="playlist-title">
     <div class="player-top"><h2 id="playlist-title">Музыка вечера</h2>
@@ -19,6 +23,22 @@ el('media-panel').innerHTML = `
     <p id="storage-note" role="status"></p>
     <button id="forget-music" hidden>Удалить плейлист из браузера</button>
     <p id="player-feedback" role="status"></p>
+    <details>
+      <summary>Угадай песню · <span id="ready-count"></span></summary>
+      <p class="player-note">Песни из плейлиста подбираются по названию. Для замены нажмите на нужную строку. Отдельные записи для конкурса сохраняются в этом браузере и не играют фоном.</p>
+      <div id="answers"></div>
+      <button id="forget-answers" hidden>Удалить отдельные записи</button>
+      <p id="answer-note" role="status"></p>
+    </details>
+    <details>
+      <summary>Голоса ведущего</summary>
+      <label class="volume">Ведущий<select data-voice="mandarin-host"></select></label>
+      <label class="volume">Диктор<select data-voice="mandarin-announcer"></select></label>
+      <p class="player-note">В списке доступны русские голоса устройства. Диктор читает отдельные шутки и объявления.</p>
+      <label class="choose-music">Выбрать реплики<input id="recordings" type="file" accept=".mp3,.m4a,.wav" multiple></label>
+      <p class="player-note">Свои записи заменяют голос до перезагрузки. Например, welcome.mp3 для приветствия. Файлы остаются на устройстве.</p>
+      <p id="recording-count" role="status"></p>
+    </details>
   </dialog>`
 el('meme').innerHTML = `
   <video playsinline preload="auto" aria-label="Видеошутка"></video>
@@ -37,6 +57,11 @@ let queue = [], position = 0, musicUrl
 let active, pending, selected
 const inputs = new WeakMap()
 const replacements = new Map()
+
+export const presenter = createSpeaker(el('presenter'), speaking => {
+  if (speaking) silenceClip()
+  if (context) fade(duck, speaking ? 0.08 : 1, speaking ? 0.25 : 1.05)
+})
 
 function fade(gain, target, seconds) {
   const param = gain.gain
@@ -66,7 +91,7 @@ function unlock() {
     limiter.release.value = 0.24
     limiter.connect(context.destination)
     bed = gain(el('bg-level').value / 100)
-    duck = gain(1)
+    duck = gain(el('presenter').getAttribute('aria-pressed') === 'true' ? 0.08 : 1)
     clips = gain(el('clip-level').value / 100)
     context.createMediaElementSource(music).connect(bed).connect(duck).connect(limiter)
     clips.connect(limiter)
@@ -112,6 +137,7 @@ function choose(i) {
 }
 
 function list() {
+  listAnswers()
   el('forget-music').hidden = !queue.length
   el('queue').replaceChildren(...queue.map(({title}, i) => {
     const item = document.createElement('button')
@@ -121,7 +147,7 @@ function list() {
   }))
 }
 // A single transaction replaces the whole list, including its private file copies.
-function playlistStorage(files) {
+function playlistStorage(files, key = 'songs') {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('mandarin-player', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('music')
@@ -131,7 +157,7 @@ function playlistStorage(files) {
       try {
         const tx = db.transaction('music', files ? 'readwrite' : 'readonly')
         const store = tx.objectStore('music')
-        const op = !files ? store.get('songs') : files.length ? store.put(files, 'songs') : store.delete('songs')
+        const op = !files ? store.get(key) : files.length ? store.put(files, key) : store.delete(key)
         tx.oncomplete = () => resolve(op.result)
         tx.onabort = () => reject(tx.error)
       } catch (error) {
@@ -233,6 +259,7 @@ export function silenceClip() {
 }
 
 export function playClip(source, start, failed) {
+  presenter.stop()
   unlock()
   if (active && active !== source) silenceClip()
   clearTimeout(pending)
@@ -301,6 +328,11 @@ export function showMeme(index) {
 
 export function leaveRound() {
   silenceClip()
+  clearTimeout(endTimer)
+  if (clipUrl) {
+    URL.revokeObjectURL(clipUrl)
+    clipUrl = null
+  }
   el('meme').hidden = true
   document.body.classList.remove('has-meme')
 }
@@ -318,4 +350,103 @@ el('meme-reset').onclick = () => {
   URL.revokeObjectURL(replacements.get(selected))
   replacements.delete(selected)
   showMeme(selected)
+}
+
+// Separate local recordings take priority over matches in the background playlist.
+const clip = el('song-clip')
+const normal = name => ' ' + name.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g, ' ').trim() + ' '
+let answers = [], changed = false, clipUrl, endTimer
+function recording(i) {
+  const [first, second] = songs[i].solution.split(' — ')
+  const title = normal(second.startsWith('«') ? first : second)
+  return answers[i] || queue.find(track => normal(track.title).includes(title))?.file
+}
+
+function listAnswers() {
+  let count = 0
+  el('answers').replaceChildren(...songs.map(({solution, start}, i) => {
+    const file = recording(i)
+    const row = document.createElement('label')
+    row.className = 'choose-music'
+    row.textContent = solution
+    const status = document.createElement('small')
+    status.textContent = file ? file.name : 'Выбрать запись'
+    if (file) {
+      count++
+      status.className = 'ready'
+    }
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'audio/*'
+    input.onchange = () => {
+      const file = input.files[0]
+      if (!file) return
+      const probe = new Audio()
+      probe.preload = 'metadata'
+      status.textContent = 'Проверяем запись…'
+      probe.onerror = probe.onloadedmetadata = () => {
+        probe.onerror = probe.onloadedmetadata = null
+        URL.revokeObjectURL(probe.src)
+        if (!row.isConnected) return
+        if (!(probe.duration >= start + 30)) {
+          status.textContent = 'Запись не читается или короче ' + (start + 30) + ' секунд'
+          status.className = ''
+          input.value = ''
+          return
+        }
+        answers[i] = file
+        saveAnswers()
+      }
+      probe.src = URL.createObjectURL(file)
+    }
+    row.append(status, input)
+    return row
+  }))
+  el('ready-count').textContent = count + ' из ' + songs.length
+  el('forget-answers').hidden = !answers.length
+}
+
+async function saveAnswers() {
+  changed = true
+  listAnswers()
+  const note = el('answer-note')
+  note.textContent = 'Сохраняем…'
+  try {
+    await playlistStorage(answers, 'answers')
+    note.textContent = answers.length ? 'Записи сохранены в браузере.' : 'Отдельные записи удалены.'
+  } catch {
+    note.textContent = 'Не удалось изменить данные браузера. Выбор действует до перезагрузки.'
+  }
+}
+el('forget-answers').onclick = () => { answers = []; saveAnswers() }
+listAnswers()
+playlistStorage(undefined, 'answers').then(saved => {
+  if (!changed && saved) { answers = saved; listAnswers() }
+}).catch(() => {})
+
+export function playAnswer(i) {
+  const file = recording(i)
+  if (!file) {
+    el('feedback').textContent = 'Записи нет в «Музыке». Споём сами?'
+    return
+  }
+  const start = songs[i].start
+  const fail = () => {
+    if (document.body.dataset.scene === 'songs' && !el('solution').hidden) {
+      el('feedback').textContent = 'Проверьте запись в «Музыке».'
+    }
+  }
+  clip.onerror = () => { if (active === clip) { finishClip(clip); fail() } }
+  clip.onloadedmetadata = () => {
+    if (active === clip && clip.duration < start + 30) { silenceClip(); fail() }
+  }
+  clip.src = clipUrl = URL.createObjectURL(file)
+  clip.onplaying = clip.ontimeupdate = function checkEnd() {
+    clearTimeout(endTimer)
+    if (active !== clip || clip.paused) return
+    const remaining = start + 30 - clip.currentTime
+    if (remaining <= 0) silenceClip()
+    else endTimer = setTimeout(checkEnd, Math.max(10, remaining * 1000))
+  }
+  playClip(clip, start, fail)
 }

@@ -172,3 +172,68 @@ test('Reveal plays the meme, background continues after it ends, replay and navi
   await expect.poll(() => second.evaluate(el => el.paused)).toBe(true)
   await playing(track)
 })
+
+test('Presenter speaks on request, respects the slide and uses local takes', async ({page}) => {
+  await page.addInitScript(() => {
+    window.reads = []
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      addEventListener() {},
+      getVoices: () => ['Елена','Иван'].map(name => ({name, voiceURI:name, lang:'ru-RU'})),
+      speak: u => window.reads.push([u.voice.name, u.text]), cancel() {}
+    }})
+    window.Audio = class extends Audio { constructor(src) { super(src); window.take = this } }
+  })
+  await page.goto('/example.html')
+  const mic = page.locator('#presenter')
+  const reads = () => page.evaluate(() => window.reads)
+  expect(await reads()).toEqual([])
+  await mic.click()
+  expect((await reads())[0]).toEqual(['Елена',expect.stringContaining('Добрый вечер')])
+  await page.click('[data-game=generations]')
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  await mic.click()
+  expect((await reads())[1][0]).toBe('Иван')
+  await page.click('#next')
+  await mic.click()
+  expect((await reads())[2][1]).not.toContain('нравится')
+  await page.click('#reveal')
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  await mic.click()
+  expect((await reads())[3][1]).toContain('нравится')
+  await mic.click()
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  await page.click('#back')
+  await page.click('#open-player')
+  await page.setInputFiles('#recordings',silence('welcome.wav',8))
+  await page.click('#close-player')
+  await mic.click()
+  await page.waitForFunction(() => window.take?.currentTime > 0)
+  await page.click('[data-game=mandarin]')
+  await expect.poll(() => page.evaluate(() => window.take.paused)).toBe(true)
+  await expect(mic).toBeEnabled()
+  await mic.click()
+  expect((await reads())[4][1]).toContain('Мандарин!')
+  const game = page.frameLocator('iframe')
+  await game.locator('.rules').click()
+  await expect(mic).toHaveAttribute('aria-pressed','false')
+  await mic.click()
+  expect((await reads())[5][1]).toContain('Подключайтесь')
+})
+
+test('Matching playlist track starts on reveal and stops at the next slide', async ({page}) => {
+  await page.goto('/example.html')
+  await page.click('#open-player')
+  await page.setInputFiles('#playlist-files',[silence('bed.wav',60),silence('01 - Пять минут.wav',50)])
+  await expect(page.locator('#ready-count')).toHaveText('1 из 8')
+  await page.click('#close-player')
+  await page.click('[data-game=songs]')
+  await page.click('#next')
+  const clip = page.locator('#song-clip')
+  await expect(clip).toHaveJSProperty('paused',true)
+  await page.click('#reveal')
+  await playing(clip)
+  await page.click('#next')
+  await expect(clip).toHaveJSProperty('paused',true)
+  await playing(page.locator('#background-track'))
+})

@@ -8,35 +8,7 @@ function announce(state, event) {
     state.parent || location.origin)
 }
 
-function narrator() {
-  let enabled = false
-  let line = ''
-  function speak(text) {
-    speechSynthesis.cancel()
-    if (!text) return
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'ru-RU'
-    speechSynthesis.speak(utterance)
-  }
-  document.addEventListener('click', event => {
-    const button = event.target.closest('#voice')
-    if (!button || !window.speechSynthesis) return
-    enabled = !enabled
-    button.setAttribute('aria-pressed', String(enabled))
-    speak(enabled ? line || 'Мандарин на связи!' : '')
-  })
-  return state => {
-    if (state.role !== 'host' || !window.speechSynthesis) return
-    const text = state.phase === 'result' ? state.current.answer + '. ' + state.reaction
-      : state.phase === 'question' ? state.reaction || state.current.question
-      : state.phase === 'final' ? 'Игра окончена! Аплодисменты!' : ''
-    if (enabled && text !== line) speak(text)
-    line = text
-  }
-}
-
 export function connect(onState, onError, onStatus) {
-  const narrate = narrator()
   let session = JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
   if (invited && (session?.code !== invited || session?.role === 'host')) session = null
   let socket, timer, last, pendingEntry, ready = false, delay = 400
@@ -66,7 +38,6 @@ export function connect(onState, onError, onStatus) {
       delay = 400
       onStatus(ready = true)
       onState(state)
-      narrate(state)
       if (state.phase !== last?.phase) {
         if (state.phase === 'final') announce(state, 'finished')
         if (state.phase === 'board' && last?.phase === 'lobby') announce(state, 'started')
@@ -92,8 +63,12 @@ export function connect(onState, onError, onStatus) {
       socket.send(JSON.stringify({...msg, revision:last?.revision}))
     },
     leave() {
-      if (last) announce(last, 'left')
       sessionStorage.removeItem(sessionKey)
+      if (last?.role === 'player' && parent !== window) {
+        parent.postMessage({type:'mandarin.left', version:1}, last.parent || location.origin)
+      } else if (last) announce(last, 'left')
+      // The menu unloads its frame after verifying the source of mandarin.left.
+      if (parent !== window && window.name === 'mandarin-contest') return
       location.replace(location.pathname)
     }
   }
