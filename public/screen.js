@@ -9,7 +9,9 @@ function installFullscreen() {
     <path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
   </svg>`
   document.querySelector('header .controls,header nav').prepend(button)
+  let reset
   const update = () => {
+    clearTimeout(reset)
     const active = !!document.fullscreenElement
     button.title = active ? 'Выйти из полного экрана' : 'На весь экран'
     button.setAttribute('aria-label',button.title)
@@ -17,13 +19,20 @@ function installFullscreen() {
     button.classList.remove('needs-tap')
   }
   update()
-  document.addEventListener('fullscreenchange',update)
+  let resize
+  document.addEventListener('fullscreenchange', () => {
+    update()
+    clearTimeout(resize)
+    resize = setTimeout(() => window.mandarinSyncWindow?.().catch(() => {}), 400)
+  })
   button.onclick = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen({navigationUI:'hide'})
     } catch {
       button.classList.add('needs-tap')
+      clearTimeout(reset)
+      reset = setTimeout(update, 5000)
     }
   }
 }
@@ -49,11 +58,10 @@ function controls(show) {
     }
   }
   if (frame) {
-    const music = $('background-track')
-    const hasMusic = !$('forget-music').hidden
+    const hasMusic = !document.querySelector('#player .player-controls').hidden
     view.audio = {
       track:hasMusic ? $('track-name').textContent.slice(0,100) : '',
-      paused:music.paused, background:$('bg-level').value, effects:$('clip-level').value
+      paused:!$('toggle-music').classList.contains('playing'), background:$('bg-level').value, effects:$('clip-level').value
     }
     if (hasMusic) {
       for (const id of ['prev-track','toggle-music','next-track']) handlers.set(id, () => $(id).click())
@@ -125,18 +133,27 @@ function controls(show) {
   const fullscreen = $('fullscreen')
   if (fullscreen) {
     const exit = !!document.fullscreenElement
-    const label = fullscreen.classList.contains('needs-tap') ? 'Подтвердите на общем экране' : fullscreen.title
+    const label = fullscreen.classList.contains('needs-tap') ? 'Нажмите ⛶ в окне Chrome' : fullscreen.title
     action(exit ? 'windowed' : 'fullscreen', label, async () => {
       if (!exit && window.mandarinEnterFullscreen) {
         try { if (await window.mandarinEnterFullscreen()) return } catch {}
       }
-      fullscreen.click()
+      if (!!document.fullscreenElement === exit) fullscreen.click()
+    },'quiet')
+  }
+  const portrait = document.querySelector('.portrait-frame')
+  if (portrait) {
+    const hide = !portrait.hidden
+    action(hide ? 'hide-portrait' : 'show-portrait', hide ? 'Скрыть портрет' : 'Показать портрет', () => {
+      portrait.hidden = hide
+      sessionStorage.setItem('mandarin:hide-portrait', String(hide))
     },'quiet')
   }
   return {view,handlers}
 }
 
 export function setupRemote(trigger, show) {
+  document.querySelector('.portrait-frame').hidden = sessionStorage.getItem('mandarin:hide-portrait') === 'true'
   installFullscreen()
   const dialog = document.createElement('dialog')
   dialog.id = 'pair'
@@ -146,14 +163,12 @@ export function setupRemote(trigger, show) {
     <p role="status"></p>
     <a target="_blank" rel="noopener" hidden><img alt="QR для подключения телефона ведущего"></a>
     <strong></strong>
-    <button class="approve" hidden>Подключить</button>
     <button class="end" hidden>Отключить пульт</button>
     <button class="dismiss">Закрыть</button>`
   document.body.append(dialog)
   const status = dialog.querySelector('p')
   const link = dialog.querySelector('a')
   const code = dialog.querySelector('strong')
-  const approve = dialog.querySelector('.approve')
   const revoke = dialog.querySelector('.end')
   let paired = false, online = false, timer, sent, lastSlide, revision = 0
 
@@ -162,7 +177,8 @@ export function setupRemote(trigger, show) {
     const snapshot = JSON.stringify(view)
     if (force || sent !== snapshot) {
       // Changing volume or starting narration must not invalidate a tap on the same slide.
-      const slide = JSON.stringify([view.title,view.subtitle,view.body,view.answer,view.actions])
+      const actions = view.actions.filter(a => !['fullscreen','windowed','hide-portrait','show-portrait'].includes(a.id))
+      const slide = JSON.stringify([view.title,view.subtitle,view.body,view.answer,actions])
       if (slide !== lastSlide) revision++
       lastSlide = slide
       sent = snapshot
@@ -181,17 +197,14 @@ export function setupRemote(trigger, show) {
     }
     clearInterval(timer)
     link.hidden = msg.type !== 'invite'
-    approve.hidden = msg.type !== 'confirm'
     code.textContent = msg.code || ''
     online = msg.type === 'ready' && msg.online
     document.body.classList.toggle('remote-online', online)
     if (!online) setEditor(show, false)
     if (msg.type === 'invite') {
-      status.textContent = 'Отсканируйте QR или введите код в пульте. На подключение есть две минуты.'
+      status.textContent = 'Отсканируйте QR или введите код в пульте. Первый телефон сразу получит управление. Код действует две минуты.'
       link.href = msg.url
       link.querySelector('img').src = msg.qr
-    } else if (msg.type === 'confirm') {
-      status.textContent = 'Сверьте цифры на своём телефоне и подтвердите подключение.'
     } else if (msg.type === 'ended') {
       paired = false
       status.textContent = 'Связь завершена. Закройте окно и откройте его снова для нового QR.'
@@ -216,7 +229,6 @@ export function setupRemote(trigger, show) {
   window.addEventListener('pagehide', () => setEditor(show, false))
   dialog.onclose = () => { if (!paired) channel.end() }
   dialog.querySelector('.dismiss').onclick = () => dialog.close()
-  approve.onclick = () => channel.send('approve')
   revoke.onclick = () => { channel.end(); dialog.close() }
   if (channel.saved) {
     paired = true

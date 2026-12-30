@@ -69,9 +69,10 @@ time { color:#ffda69; font-variant-numeric:tabular-nums; text-align:right; font-
 #toggle-music.playing .play-icon,#toggle-music:not(.playing) .pause-icon { display:none }
 @media (min-width:781px) {
   body[data-scene=mandarin] { background:#052e27 }
-  body[data-scene=mandarin] iframe { margin-left:var(--frame-space); width:calc(100% - var(--frame-space)) }
+  body[data-scene=mandarin]:has(.portrait-frame:not([hidden])) iframe { margin-left:var(--frame-space); width:calc(100% - var(--frame-space)) }
 }
 iframe { display:block; width:100%; height:calc(100dvh - var(--bar)); border:none }
+body:has(.portrait-frame[hidden]) { --frame-space:4vw }
 main,article { min-height:calc(100svh - var(--bar)); padding:3vh 5vw 13vh 16vw }
 main { display:grid; grid-template-columns:1fr 1fr; gap:4vw; align-content:center; align-items:center }
 h1,h2,p { margin:0; text-wrap:balance }

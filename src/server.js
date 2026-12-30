@@ -51,8 +51,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
     const path = req.url.split('?')[0]
-    const frames = path === '/example.html' ? "frame-src 'self' https://www.youtube-nocookie.com; " : ''
-    res.setHeader('Content-Security-Policy', frames + "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self' " + parent)
+    res.setHeader('Content-Security-Policy', "frame-src 'self'; default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self' " + parent)
     if (dbPath !== ':memory:' && /^\/word-hints\/(0[1-9]|1[0-4])\.(jpg|png)$/.test(path)) {
       const file = join(dirname(dbPath),path)
       const info = statSync(file,{throwIfNoEntry:false})

@@ -1,16 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { connectMixer } from '../mac/mixer.mjs'
-import { stubHints } from './hint-player.js'
+import { stubHints, seedVideo } from './hint-player.js'
 import { importHints } from '../mac/import-hints.mjs'
-import { copyFile, mkdir } from 'node:fs/promises'
 
 test('Desktop imports an MP4 for a word without a network player and remembers reset', async ({page,baseURL}, info) => {
-  const folder = info.outputPath('hints')
-  await mkdir(folder,{recursive:true})
-  await copyFile('public/memes/15.mp4',folder+'/01.mp4')
   const requests = []
   page.on('request',req => requests.push(req.url()))
-  await importHints(page,baseURL,folder,['Краш'])
+  const folder = await seedVideo(page,baseURL,info)
   await page.goto('/example.html')
   await page.click('[data-game=generations]')
   await page.click('#next')
@@ -22,10 +18,12 @@ test('Desktop imports an MP4 for a word without a network player and remembers r
   await stubHints(page)
   await importHints(page,baseURL,folder,['Краш'])
   await page.goto('/example.html#word=1')
-  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect(page.locator('#hint-image')).toBeVisible()
+  await expect(page.locator('#meme-replay')).toBeHidden()
 })
 
-test('Mac fades the background tab before a clip and restores it on stop and close', async ({page,context,baseURL}) => {
+test('Mac fades the background tab before a clip and restores it on stop and close', async ({page,context,baseURL}, info) => {
+  await seedVideo(page,baseURL,info)
   const music = await context.newPage()
   await stubHints(page)
   await music.route('**/*', route => route.fulfill({contentType:'text/html; charset=utf-8', body:`
@@ -43,7 +41,7 @@ test('Mac fades the background tab before a clip and restores it on stop and clo
   await expect(page.locator('#bg-level')).toHaveValue('72')
   await page.click('[data-game=generations]')
   await page.click('#next')
-  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect(page.locator('#meme video')).toBeVisible()
   await expect(page.locator('#solution')).toBeHidden()
   await expect.poll(level).toBe(0.06)
   expect(await music.evaluate(() => new Set(levels).size)).toBeGreaterThan(3)
@@ -65,6 +63,51 @@ test('Mac fades the background tab before a clip and restores it on stop and clo
   await expect.poll(level).toBe(0.04)
   await page.close()
   await expect.poll(level).toBe(0.5)
+})
+
+test('Phone controls the selected playlist through the official UI only', async ({page,context,baseURL,browser}) => {
+  const music = await context.newPage()
+  const playlist = 'https://music.yandex.ru/playlists/example'
+  await music.route('**/*', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`
+    <div class="PageHeaderPlaylist_mainControls"><button aria-label="Воспроизведение">Слушать</button></div>
+    <section class="PlayerBar_root">
+      <button aria-label="Предыдущая песня">−</button>
+      <button id="toggle" aria-label="Воспроизведение">▶</button>
+      <button aria-label="Следующая песня">+</button>
+      <input type="range" max="1" step="0.01" value="0.6" aria-label="Управление громкостью">
+    </section>
+    <script>
+      window.commands = []
+      document.onclick = e => {
+        commands.push(e.target.textContent)
+        if (['Слушать','▶'].includes(e.target.textContent))
+          toggle.ariaLabel = toggle.ariaLabel === 'Пауза' ? 'Воспроизведение' : 'Пауза'
+      }
+    </script>`}))
+  await music.goto(playlist)
+  await connectMixer(page,music,new URL('/example.html',baseURL).href,playlist)
+  await page.goto('/example.html')
+  const phone = await browser.newPage()
+  await page.click('#pair-start')
+  await expect(page.locator('#pair a')).toBeVisible()
+  await phone.goto(await page.getAttribute('#pair a','href'))
+  await expect(phone.locator('#track')).toHaveText('Хиты Нового года')
+  const toggle = phone.locator('[data-id=toggle-music]')
+  await toggle.click()
+  await expect(toggle).toHaveText('Пауза')
+  await phone.click('[data-id=next-track]')
+  await expect.poll(() => music.evaluate(() => commands.length)).toBe(2)
+  await phone.click('[data-id=prev-track]')
+  await expect.poll(() => music.evaluate(() => commands.length)).toBe(3)
+  await page.click('#toggle-music')
+  await expect(toggle).toHaveText('Играть')
+  await toggle.click()
+  await expect(toggle).toHaveText('Пауза')
+  expect(await music.evaluate(() => commands)).toEqual(['Слушать','+','−','▶','▶'])
+  expect(await page.evaluate(() => window.mandarinMusic('unknown'))).toBe(false)
+  await music.close()
+  await expect(phone.locator('#transport')).toBeHidden()
+  await phone.close()
 })
 
 test('An unrelated tab cannot be adjusted', async ({page,context,baseURL}) => {

@@ -40,18 +40,22 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
         session = new RemoteSession(this, this);
         LinearLayout root = column();
         root.setBackgroundColor(DARK);
+        root.setPadding(dp(16),dp(12),dp(16),dp(12));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(dp(16), insets.getSystemWindowInsetTop()+dp(8),
-                    dp(16), insets.getSystemWindowInsetBottom()+dp(12));
+            v.setPadding(insets.getSystemWindowInsetLeft()+dp(16), insets.getSystemWindowInsetTop()+dp(12),
+                    insets.getSystemWindowInsetRight()+dp(16), insets.getSystemWindowInsetBottom()+dp(12));
             return insets;
         });
         LinearLayout header = row(root);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.mandarin);
-        header.addView(logo,dp(42),dp(42));
-        TextView title = label(header,"  Пульт",24,PAPER,true);
+        header.addView(logo,dp(36),dp(36));
+        TextView title = label(header,"Пульт",23,PAPER,true);
+        title.setPadding(dp(10),0,0,0);
         title.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP,1));
-        badge = label(header,"",14,GOLD,true);
+        badge = label(header,"",13,GOLD,true);
+        badge.setPadding(dp(10),dp(6),dp(10),dp(6));
+        badge.setBackground(shape(CARD,16));
         scroll = new ScrollView(this);
         content = column();
         content.setPadding(0,dp(6),0,dp(16));
@@ -59,6 +63,7 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
         root.addView(scroll,new LinearLayout.LayoutParams(FULL,0,1));
         footer = row(root);
         setContentView(root);
+        root.requestApplyInsets();
     }
 
     @Override protected void onStart() {
@@ -171,7 +176,7 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
     private LinearLayout card() {
         LinearLayout box = column();
         box.setBackground(shape(CARD,22));
-        box.setPadding(dp(17),dp(15),dp(17),dp(17));
+        box.setPadding(dp(18),dp(18),dp(18),dp(18));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(FULL,WRAP);
         p.topMargin = dp(12);
         content.addView(box,p);
@@ -215,34 +220,50 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
         footer.removeAllViews();
     }
 
-    @Override public void status(String message, String digits, boolean canJoin) {
+    @Override public void status(String message, boolean canJoin) {
         clearScreen();
         previousSlide = null;
         badge.setTextColor(GOLD);
         badge.setText(canJoin ? "Семейное шоу" : "Подключение");
         LinearLayout panel = card();
-        label(panel,canJoin ? "Подключить пульт" : digits.isEmpty() ? "Связь с экраном" : "Проверка",26,PAPER,true);
-        label(panel,message,17,MUTED,false);
+        label(panel,canJoin ? "Подключить пульт" : "Связь с экраном",23,PAPER,true);
+        TextView help = label(panel,message,16,MUTED,false);
+        help.setLineSpacing(dp(2),1);
+        help.setPadding(0,dp(4),0,dp(16));
         if (canJoin) {
-            Button scan = button(panel,"Сканировать QR-код",GOLD,this::scan);
-            scan.setCompoundDrawablesWithIntrinsicBounds(R.drawable.scan,0,0,0);
-            scan.setCompoundDrawablePadding(dp(6));
-            TextView alternative = label(panel,"Или введите 8 цифр",15,MUTED,false);
-            alternative.setPadding(0,dp(22),0,0);
+            LinearLayout scan = row(panel);
+            scan.setGravity(Gravity.CENTER);
+            scan.setPadding(dp(12),dp(14),dp(12),dp(14));
+            scan.setMinimumHeight(dp(56));
+            scan.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x33ffffff),shape(GOLD,15),null));
+            TextView caption = label(scan,"Сканировать QR-код",16,0xff322111,true);
+            caption.setPadding(0,0,0,0);
+            caption.setGravity(Gravity.CENTER);
+            caption.setCompoundDrawablesWithIntrinsicBounds(R.drawable.scan,0,0,0);
+            caption.setCompoundDrawablePadding(dp(10));
+            scan.setFocusable(true);
+            scan.setOnClickListener(v -> scan());
+            TextView alternative = label(panel,"Или введите код с экрана",15,MUTED,false);
+            alternative.setLayoutParams(new LinearLayout.LayoutParams(FULL,WRAP));
+            alternative.setGravity(Gravity.CENTER);
+            alternative.setPadding(0,dp(20),0,dp(12));
             EditText pin = new EditText(this);
             pin.setInputType(InputType.TYPE_CLASS_NUMBER);
             pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
-            pin.setHint("00000000");
-            pin.setHintTextColor(0xff698889);
+            pin.setHint("········");
+            pin.setContentDescription("Восемь цифр под QR-кодом");
+            pin.setHintTextColor(0xff8cb3b1);
             pin.setTextColor(PAPER);
-            pin.setTextSize(28);
+            pin.setTextSize(24);
+            pin.setTypeface(Typeface.MONOSPACE);
+            pin.setPadding(dp(4),0,dp(4),0);
             pin.setLetterSpacing(0.13f);
             pin.setGravity(Gravity.CENTER);
             pin.setBackground(shape(DARK,15));
             pin.setSingleLine();
             pin.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(FULL,dp(70));
-            params.topMargin=dp(12);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(FULL,dp(60));
             panel.addView(pin,params);
             Button pair = button(panel,"Подключиться",TEAL,() -> {
                 String code = pin.getText().toString();
@@ -251,9 +272,11 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
                 session.join(code);
             });
             pin.setOnEditorActionListener((v,id,e) -> { pair.performClick(); return true; });
-            label(panel,"Пять цифр на табло нужны игрокам. Код ведущего находится под QR пульта.",14,MUTED,false);
+            TextView note = label(panel,"8 цифр под QR-кодом пульта",14,MUTED,false);
+            note.setLayoutParams(new LinearLayout.LayoutParams(FULL,WRAP));
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(0,dp(14),0,0);
         } else {
-            if (!digits.isEmpty()) label(panel,digits,46,GOLD,true).setLetterSpacing(.15f);
             button(panel,"Отменить",TEAL,session::leave);
         }
     }
@@ -294,7 +317,8 @@ public final class MainActivity extends Activity implements RemoteSession.Screen
             JSONObject item = actions.getJSONObject(i);
             String id = item.getString("id"), kind = item.getString("kind");
             if (id.equals("menu")) { home = true; continue; }
-            boolean cell = kind.equals("cell");
+            boolean cell = kind.equals("cell") || id.equals("fullscreen") || id.equals("windowed") || id.endsWith("-portrait");
+            if (!cell) cells = null;
             if (cell && (cells == null || cells.getChildCount()==2)) cells = row(panel);
             int color = kind.equals("main") ? GOLD : kind.equals("quiet") ? DARK :
                     id.equals("mandarin") ? 0xffa14315 : TEAL;

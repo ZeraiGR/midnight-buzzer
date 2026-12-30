@@ -21,46 +21,31 @@ function silence(seconds) {
   return {name:'silence.wav',mimeType:'audio/wav',buffer}
 }
 
-test('A failed embed leaves the original poster and replay keeps the answer hidden', async ({page}) => {
+test('No external players or source links on any main card', async ({page}) => {
   await stubHints(page)
-  await page.route('https://www.youtube-nocookie.com/**',route => route.fulfill({
-    contentType:'text/html',body:`<script>window.onmessage = e => parent.postMessage('{"event":"onError","info":101}', e.origin)</script>`
-  }),{times:1})
+  const external = []
+  page.on('request',req => { if (/youtube|ytimg|googlevideo/.test(req.url())) external.push(req.url()) })
   await page.goto('/example.html')
   await page.click('[data-game=generations]')
-  await page.click('#next')
-  await expect(page.locator('#youtube-hint')).toHaveCount(0)
-  await expect(page.locator('#hint-source output')).toHaveText('Не удалось запустить видео YouTube.')
-  await expect(page.locator('#hint-image')).toBeVisible()
-  await expect(page.locator('#hint-source')).toHaveAttribute('href','https://www.youtube.com/watch?v=1R3e7XdEtSY')
-  await page.click('#meme-replay')
-  await expect(page.locator('#youtube-hint')).toBeVisible()
-  await expect.poll(() => page.frames().find(f => f.url().includes('youtube-nocookie'))?.evaluate(() => window.level)).toBeGreaterThan(0)
-  await expect(page.locator('#solution')).toBeHidden()
-  await page.click('#reveal')
-  await expect(page.locator('#youtube-hint')).toBeVisible()
-  await page.click('#back')
-  await expect(page.locator('#youtube-hint')).toHaveCount(0)
+  for (let i=0; i<mainWords; i++) {
+    await page.click('#next')
+    await expect(page.locator('#hint-image')).toBeVisible()
+    await expect(page.locator('#meme iframe,#meme a')).toHaveCount(0)
+    await expect(page.locator('#meme-replay')).toBeHidden()
+    await expect(page.locator('#solution')).toBeHidden()
+  }
+  expect(external).toEqual([])
 })
 
-test('A stalled player explains the poster and clears the error on the next word', async ({page}) => {
-  await page.addInitScript(() => Object.defineProperty(navigator,'platform',{value:'MacIntel'}))
+test('A missing image leaves navigation available and clears on the next word', async ({page}) => {
   await stubHints(page)
-  await page.route('https://www.youtube-nocookie.com/**',route => route.abort())
-  await page.clock.install()
-  await page.goto('/example.html')
-  await page.click('[data-game=generations]')
-  await page.click('#next')
-  const note = page.locator('#hint-source output')
-  await expect(note).toHaveText('Загружаем видео…')
-  await page.clock.fastForward(12500)
-  await expect(note).toContainText('YouTube не ответил')
-  await expect(page.locator('#open-show')).toHaveAttribute('href','mandarin-buzzer://word/1')
-  await expect(page.locator('#open-show')).toBeVisible()
+  await page.route('**/word-hints/01.jpg',route => route.abort())
+  await page.goto('/example.html#word=1')
+  await expect(page.locator('#meme-error')).toHaveText('Подсказка недоступна.')
   await expect(page.locator('#solution')).toBeHidden()
   await page.click('#next')
-  await expect(note).toBeEmpty()
-  await expect(page.locator('#open-show')).toBeHidden()
+  await expect(page.locator('#hint-image')).toBeVisible()
+  await expect(page.locator('#meme-error')).toBeEmpty()
 })
 
 test('A show link starts the requested video question without revealing its answer', async ({page}) => {
@@ -68,7 +53,7 @@ test('A show link starts the requested video question without revealing its answ
   await page.goto('/example.html#word=13')
   await expect(page.locator('#title')).toHaveText('Флексить едой')
   await expect(page.locator('#solution')).toBeHidden()
-  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect(page.locator('#hint-image')).toBeVisible()
   await page.click('#next')
   await expect(page.locator('#title')).toHaveText('Пижон')
   await page.goto('/example.html?new#word=0')
@@ -119,14 +104,10 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
     await expect(page.locator('#solution')).toBeHidden()
     await expect(page.locator('#meme')).toBeVisible()
     if (i < mainWords) {
-      await expect(page.locator('#hint-source')).toHaveAttribute('href',hint)
-      if (i%2 === 0) {
-        const id = new URL(hint).searchParams.get('v')
-        await expect(page.locator('#youtube-hint')).toHaveAttribute('src',new RegExp('/embed/'+id+'[?]'))
-      } else {
-        await expect(page.locator('#hint-image')).toBeVisible()
-        await expect(page.locator('#meme-replay')).toBeHidden()
-      }
+      const file = String(i+1).padStart(2,'0') + (i === 3 ? '.png' : '.jpg')
+      await expect(page.locator('#hint-image')).toHaveAttribute('src','./word-hints/'+file)
+      await expect(page.locator('#hint-image')).toBeVisible()
+      await expect(page.locator('#meme-replay')).toBeHidden()
     } else await expect(page.locator('#meme video')).toHaveAttribute('src',hint)
     await page.click('#reveal')
     await expect(page.locator('#solution')).toBeVisible()
@@ -139,6 +120,7 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
   await expect(page.locator('#text')).toContainText('записку')
   await page.click('#back')
   await page.click('#open-player')
+  await page.click('#settings > summary')
   await page.getByText('Угадай песню ·', {exact:false}).first().click()
   const first = page.locator('#answers input').first()
   await first.setInputFiles(silence(5))

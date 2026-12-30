@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { stubHints } from './hint-player.js'
+import { stubHints, seedVideo } from './hint-player.js'
 import { connectFullscreen } from '../mac/fullscreen.mjs'
 
 test.beforeEach(async ({page}) => stubHints(page))
@@ -14,10 +14,7 @@ async function pair(page, phone, manual = false) {
     await phone.fill('#code',await page.locator('#pair strong').innerText())
     await phone.locator('form button').click()
   } else await phone.goto(url)
-  await expect(phone.locator('#digits')).toHaveText(/^\d{4}$/)
-  await expect(page.locator('#pair strong')).toHaveText(await phone.locator('#digits').innerText())
-  await expect(phone.locator('main')).toBeHidden()
-  await page.click('.approve')
+  await expect(page.locator('#pair')).toBeHidden()
   await expect(phone.locator('main')).toBeVisible()
   expect(new URL(phone.url()).hash).toBe('')
   return url
@@ -34,11 +31,18 @@ test('Fullscreen follows the TV, desktop and remote without resetting the word',
   await phone.click('[data-id=generations]')
   await phone.click('[data-id=next]')
   await expect(page.locator('#title')).toHaveText('Краш')
+  const portrait = page.locator('.portrait-frame')
+  await expect(page.getByText('Скрыть портрет')).toHaveCount(0)
+  await phone.getByText('Скрыть портрет').click()
+  await expect(portrait).toBeHidden()
   await page.bringToFront()
   await phone.click('[data-id=fullscreen]')
   await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed','true')
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
   expect(await phone.evaluate(() => !!document.fullscreenElement)).toBe(false)
+  await expect(portrait).toBeHidden()
+  await phone.getByText('Показать портрет').click()
+  await expect(portrait).toBeVisible()
   await phone.click('[data-id=windowed]')
   await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed','false')
   await expect(page.locator('#title')).toHaveText('Краш')
@@ -61,7 +65,8 @@ test('Only the remote warns about missing recordings before the reveal', async (
   await phone.close()
 })
 
-test('A connected remote takes over slide buttons until the phone goes offline', async ({page,browser}) => {
+test('A connected remote takes over slide buttons until the phone goes offline', async ({page,browser,baseURL}, info) => {
+  await seedVideo(page,baseURL,info)
   const phone = await browser.newPage()
   await page.goto('/example.html')
   await page.click('[data-game=generations]')
@@ -71,21 +76,21 @@ test('A connected remote takes over slide buttons until the phone goes offline',
   await page.click('#manage-remote')
   await expect(page.locator('#pair a')).toBeVisible()
   await phone.goto(await page.getAttribute('#pair a','href'))
-  await expect(page.locator('#next')).toBeVisible()
-  await page.click('#pair .approve')
+  await expect(page.locator('#pair')).toBeHidden()
   await expect(page.locator('#reveal')).toBeHidden()
   await expect(page.locator('#next')).toBeHidden()
   await expect(phone.locator('[data-id=repeat]')).toBeVisible()
-  await expect(page.locator('#youtube-hint')).toBeVisible()
-  const frame = await page.locator('#youtube-hint').elementHandle()
+  const video = page.locator('#meme video')
+  await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0.1)
+  await video.evaluate(v => { v.pause(); v.currentTime = 1 })
   await phone.click('[data-id=reveal]')
   await expect(page.locator('#solution')).toBeVisible()
   await expect(page.locator('#meme-replay')).toBeHidden()
   await expect(page.locator('#next')).toBeHidden()
-  expect(await frame.evaluate(el => el.isConnected)).toBe(true)
+  await expect(video).toHaveJSProperty('paused',true)
   await phone.click('[data-id=repeat]')
-  await expect.poll(() => frame.evaluate(el => el.isConnected)).toBe(false)
-  await expect(page.locator('#youtube-hint')).toBeVisible()
+  await expect(video).toHaveJSProperty('paused',false)
+  await expect(page.locator('#meme iframe')).toHaveCount(0)
   await phone.close()
   await expect(page.locator('#meme-replay')).toBeVisible()
   await expect(page.locator('#next')).toBeVisible()
@@ -94,7 +99,8 @@ test('A connected remote takes over slide buttons until the phone goes offline',
   await expect(page.locator('#title')).toHaveText('Халтурщик')
 })
 
-test('Remote pairs once, changes contests, voice, volume and reconnects', async ({page,browser}) => {
+test('Remote pairs once, changes contests, voice, volume and reconnects', async ({page,browser,baseURL}, info) => {
+  await seedVideo(page,baseURL,info)
   const phone = await browser.newPage({viewport:{width:360,height:720}})
   await page.goto('/example.html')
   const url = await pair(page,phone)

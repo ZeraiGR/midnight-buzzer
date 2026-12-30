@@ -148,7 +148,7 @@ el('reveal').onclick = () => {
 const requestedWord = /^#word=(\d{1,2})$/.exec(location.hash)
 if (requestedWord) {
   const first = Number(requestedWord[1]) - 1
-  if (first < mainWords && generations[first]?.[1].startsWith('https://www.youtube.com/')) {
+  if (first >= 0 && first < mainWords && first % 2 === 0) {
     startRound('generations', first)
   }
 }

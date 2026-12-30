@@ -5,8 +5,7 @@ function send(ws, data) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(data))
 }
 
-// A screen and its controller each get a different reconnect key after approval.
-// The QR invitation is consumed by the first scan, even if the screen declines.
+// The first scan consumes both invitation formats. Reconnect keys are role-specific.
 export function remoteControl() {
   const keys = new Map()
   const pairs = new Set()
@@ -31,7 +30,7 @@ export function remoteControl() {
     ws.on('close', () => {
       if (pair[side] !== ws || !pairs.has(pair)) return
       pair[side] = null
-      if (!pair.approved) return end(pair)
+      if (!pair.screenKey) return end(pair)
       send(pair[peer], {type:'offline'})
     })
   }
@@ -62,15 +61,19 @@ export function remoteControl() {
       }
       const p = keys.get(msg.key)
       if (!p || p.origin !== origin) return ws.close(1008)
-      if (msg.type === 'remote.scan' && [p.invite,p.pin].includes(msg.key) && !p.phone && !p.approved) {
+      if (msg.type === 'remote.scan' && [p.invite,p.pin].includes(msg.key) && !p.screenKey && p.screen?.readyState === 1) {
         keys.delete(p.invite)
         keys.delete(p.pin)
         attach(p, 'phone', ws)
-        const code = String(randomInt(1000,10000))
-        for (const peer of [p.screen, ws]) send(peer, {type:'confirm',code})
-        return
+        clearTimeout(p.timer)
+        p.timer = setTimeout(() => end(p), 12*3600000).unref()
+        for (const side of ['screen','phone']) {
+          const key = p[side+'Key'] = randomUUID()
+          keys.set(key, p)
+        }
+        return ready(p)
       }
-      if (msg.type === 'remote.resume' && p.approved) {
+      if (msg.type === 'remote.resume' && p.screenKey) {
         attach(p, msg.key === p.screenKey ? 'screen' : 'phone', ws)
         return ready(p)
       }
@@ -79,17 +82,7 @@ export function remoteControl() {
     const screen = pair.screen === ws
     if (!screen && pair.phone !== ws) return ws.close(1008)
     if (msg.type === 'remote.end') return end(pair)
-    if (screen && msg.type === 'remote.approve' && pair.phone && !pair.approved) {
-      pair.approved = true
-      clearTimeout(pair.timer)
-      pair.timer = setTimeout(() => end(pair), 12*3600000).unref()
-      for (const side of ['screen','phone']) {
-        const key = pair[side+'Key'] = randomUUID()
-        keys.set(key, pair)
-      }
-      return ready(pair)
-    }
-    if (!pair.approved) return
+    if (!pair.screenKey) return
     if (screen && msg.type === 'remote.state') send(pair.phone, {type:'state', view:msg.view})
     if (!screen && msg.type === 'remote.press' && typeof msg.id === 'string') {
       send(pair.screen, {type:'press', id:msg.id, revision:msg.revision, value:msg.value})

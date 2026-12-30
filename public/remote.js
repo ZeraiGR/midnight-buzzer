@@ -50,12 +50,8 @@ const channel = remoteLink('phone', msg => {
   document.querySelector('main').hidden = true
   el('intro').hidden = false
   el('status').className = ''
-  el('digits').textContent = msg.code || ''
   form.hidden = msg.type !== 'ended'
-  if (msg.type === 'confirm') {
-    el('status').textContent = 'Проверка'
-    el('help').textContent = 'Если цифры совпадают, нажмите «Подключить» на общем экране.'
-  } else if (msg.type === 'ended') {
+  if (msg.type === 'ended') {
     el('status').textContent = 'Нет связи'
     el('help').textContent = 'Для подключения откройте «Пульт» на общем экране и отсканируйте новый QR.'
   } else {

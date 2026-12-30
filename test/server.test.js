@@ -33,7 +33,7 @@ async function start(dbPath, urls = {}) {
   } }
 }
 
-test('Only numbered hint images are public and only the show embeds YouTube', async t => {
+test('Only numbered hint images are public and frames are same-origin', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'mandarin-hints-'))
   const app = await start(join(dir,'rooms.sqlite'))
   t.after(async () => { await app.close(); rmSync(dir,{recursive:true,force:true}) })
@@ -45,7 +45,7 @@ test('Only numbered hint images are public and only the show embeds YouTube', as
   assert.equal((await get('04.png')).headers.get('content-type'),'image/png')
   for (const name of ['02.jpg','15.jpg','14.html','notes.jpg','..%2frooms.sqlite']) assert.equal((await get(name)).status,404)
   const policy = async path => (await fetch(app.origin+path)).headers.get('content-security-policy')
-  assert.match(await policy('/example.html'),/frame-src 'self' https:\/\/www\.youtube-nocookie\.com;/)
+  assert.match(await policy('/example.html'),/frame-src 'self';/)
   assert.doesNotMatch(await policy('/'),/youtube/)
 })
 
@@ -143,18 +143,14 @@ test('QR uses the approved entry URL, unrelated origins are refused', async t =>
   await assert.rejects(app.connect('https://unrelated.example'))
 })
 
-test('The phone cannot approve itself or impersonate the quiz host', async t => {
+test('A single scan pairs immediately with independent reconnect keys', async t => {
   const app = await start()
   t.after(() => app.close())
   const screen = await app.connect()
   const invitation = await screen('remote.open')
   const phone = await app.connect()
-  const challenge = await phone('remote.scan',{key:invitation.code})
-  assert.equal(challenge.type,'confirm')
-  assert.equal((await screen()).code,challenge.code)
-  const pending = phone('remote.approve')
-  const hosted = await screen('remote.approve')
-  const connected = await pending
+  const connected = await phone('remote.scan',{key:invitation.code})
+  const hosted = await screen()
   assert.equal(hosted.type,'ready')
   assert.equal(connected.type,'ready')
   assert.notEqual(hosted.key,connected.key)

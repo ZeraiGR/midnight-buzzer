@@ -16,11 +16,19 @@
 #player button:hover, .meme-actions button:hover, .choose-meme:hover { background:#ffffff22 }
 .player-top,.player-controls,.volume,.meme-actions { display:flex; gap:.65em; align-items:center; justify-content:space-between }
 #player h2 { font-size:clamp(17px,4vw,23px) }
-#player #close-player { padding:2px; width:40px; height:40px; font-size:24px; flex:none }
+#player #close-player { padding:2px; width:40px; height:40px; font-size:24px; flex:none; border-radius:50%; min-height:40px; line-height:1 }
 #track-name { color:#ffe19b; margin:1em 0; font-size:1.15em; overflow-wrap:anywhere; text-align:center }
 .player-controls { justify-content:center; margin-bottom:1em }
 #player #play-track,.choose-music { background:linear-gradient(135deg,#ffd968,#ff973d); color:#31200c; font-weight:700; border:0 }
 #player #play-track { min-width:7em }
+#player #close-player:focus:not(:focus-visible) { outline:none }
+#player .player-controls button { min-height:48px }
+#player #open-playlist {
+  display:block; text-align:center; text-decoration:none; padding:.8em;
+  color:#322111; background:#ffcb60; border-radius:1em; font-weight:700
+}
+#player #external-music { text-align:center; margin:-.5em 0 1.2em; color:#bcdeda }
+#queue:empty,#player.yandex :is(#queue,#forget-music,#storage-note,#settings > .choose-music,#settings > .player-note) { display:none }
 .volume { display:grid; grid-template-columns: 39% 1fr; margin:.25em 0; font-size:.94em }
 .volume input { width:100%; min-width:0; height:30px; accent-color:#ffb733; cursor:pointer }
 #queue { margin:.75em 0; padding:5px 0; max-height:24vh; overflow-y:auto; border-block:1px solid #fff3 }
@@ -34,19 +42,15 @@
 #player-feedback:empty,#meme-error:empty { display:none }
 #storage-note,#forget-music { margin-top:.6em; font-size:.86em }
 #meme { width:min(100%,86vh,960px) }
-#meme video,#youtube-hint { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:1em; background:#061838; box-shadow:0 .4em 1em #020d233b }
-#youtube-hint { min-height:200px }
-#hint-source { position:relative; display:grid; place-items:center; min-height:7em; color:#ffe19b; text-decoration:none }
-#hint-source output:not(:empty) {
-  position:absolute; bottom:.6em; max-width:94%; padding:.5em .9em;
-  background:#061838f2; color:#fff1cb; border-radius:.8em;
-  font-size:clamp(14px,1.3vw,20px); line-height:1.3; text-align:center;
+#meme video,#hint-image {
+  display:block; margin-inline:auto; max-width:100%; height:auto; border:0;
+  border-radius:.7em; object-fit:contain; box-shadow:0 .4em 1em #020d233b
 }
-#hint-image { display:block; width:100%; height:min(46vh,72vw); border-radius:1em; object-fit:contain; filter:drop-shadow(0 .3em .6em #020d2355) }
+#meme video { width:min(100%, calc(48vh * var(--ratio, 1.7778))) }
+#hint-image { width:min(100%, calc(46vh * var(--ratio, 1.3333))) }
 #meme video:not(.visible) { opacity:0 }
 #meme video.visible { transition:opacity .18s ease-out }
 .meme-actions { justify-content:center; flex-wrap:wrap; padding:.55em 0; font-size:max(.76em,14px) }
-#open-show { border-radius:1em; padding:.48em .92em; color:#102d38; background:#ffdf89; text-decoration:none; font-weight:700 }
 .meme-actions:not(:has(> :not([hidden]))) { display:none }
 .meme-actions button,.choose-meme { padding:.45em .92em; background:#132b4e; min-height:36px }
 .credits { color:#fff6dd; background:#0b283e; max-width:42em; padding:6vw; margin:auto; font:1.2rem/1.6 system-ui }

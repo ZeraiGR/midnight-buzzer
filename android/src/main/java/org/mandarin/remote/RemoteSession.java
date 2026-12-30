@@ -11,7 +11,7 @@ import okhttp3.*;
 
 final class RemoteSession {
     interface Screen {
-        void status(String message, String digits, boolean canJoin);
+        void status(String message, boolean canJoin);
         void render(JSONObject view) throws JSONException;
     }
 
@@ -34,7 +34,7 @@ final class RemoteSession {
         String key = store.getString("key", null);
         if (key != null) connect("resume", key);
         else if (invite != null) join(invite);
-        else screen.status("Нажмите «Пульт» на общем экране и наведите камеру на QR-код.", "", true);
+        else screen.status("Откройте «Пульт» на общем экране и отсканируйте QR-код.", true);
     }
 
     void join(String pin) {
@@ -43,7 +43,7 @@ final class RemoteSession {
 
     private void connect(String action, String key) {
         stop();
-        screen.status("Соединяемся с экраном…", "", false);
+        screen.status("Соединяемся с экраном…", false);
         Request request = new Request.Builder().url(ORIGIN + "/ws").header("Origin", ORIGIN).build();
         socket = CLIENT.newWebSocket(request, new WebSocketListener() {
             @Override public void onOpen(WebSocket ws, Response response) {
@@ -73,17 +73,14 @@ final class RemoteSession {
 
     private void receive(JSONObject message) throws JSONException {
         switch (message.getString("type")) {
-            case "confirm":
-                screen.status("Сверьте цифры и нажмите «Подключить» на общем экране.", message.getString("code"), false);
-                break;
             case "ready":
                 retry = 500;
                 store.edit().putString("key", message.getString("key")).apply();
-                screen.status("Ждём общий экран…", "", false);
+                screen.status("Ждём общий экран…", false);
                 break;
             case "offline":
                 revision = -1;
-                screen.status("Общий экран отключён. Ждём возвращения…", "", false);
+                screen.status("Общий экран отключён. Ждём возвращения…", false);
                 break;
             case "state":
                 JSONObject view = message.getJSONObject("view");
@@ -91,7 +88,7 @@ final class RemoteSession {
                 screen.render(view);
                 break;
             case "ended":
-                reset("Сеанс завершён. Откройте на экране новый код пульта.");
+                reset("Чтобы вернуться в игру, откройте новый QR-код на общем экране.");
                 break;
         }
     }
@@ -103,7 +100,7 @@ final class RemoteSession {
         if (code == 1008) {
             reset("Код недействителен. Откройте «Пульт» на экране заново.");
         } else if (store.contains("key")) {
-            screen.status("Восстанавливаем соединение…", "", false);
+            screen.status("Восстанавливаем соединение…", false);
             ui.postDelayed(() -> start(null), retry);
             retry = Math.min(5000, retry * 2);
         } else reset("Нет связи с экраном. Проверьте интернет и код.");
@@ -125,7 +122,7 @@ final class RemoteSession {
     private void reset(String help) {
         stop();
         store.edit().remove("key").apply();
-        screen.status(help, "", true);
+        screen.status(help, true);
     }
 
     void stop() {

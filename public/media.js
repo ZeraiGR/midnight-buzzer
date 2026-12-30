@@ -1,5 +1,4 @@
-import { generations, songs } from './rounds.js'
-import { youtubeHint } from './hint.js'
+import { generations, mainWords, songs } from './rounds.js'
 import { createSpeaker } from './speaker.js'
 
 const el = id => document.getElementById(id)
@@ -7,9 +6,10 @@ el('media-panel').innerHTML = `
   <audio id="song-clip" preload="metadata"></audio>
   <audio id="background-track" preload="none"></audio>
   <dialog id="player" aria-labelledby="playlist-title">
-    <div class="player-top"><h2 id="playlist-title">Музыка вечера</h2>
+    <div class="player-top"><h2 id="playlist-title">Музыка</h2>
       <button id="close-player" aria-label="Закрыть">×</button></div>
     <p id="track-name" aria-live="polite"></p>
+    <a id="open-playlist" target="_blank" rel="noopener noreferrer" href="https://music.yandex.ru/playlists/ed.45a892cb-6784-4b6d-a5ec-bab9aaec9424">Открыть в Яндекс Музыке ↗</a>
     <p id="external-music" class="player-note" role="status" hidden></p>
     <div class="player-controls" hidden>
       <button id="prev-track" aria-label="Предыдущий трек">❮</button>
@@ -17,41 +17,39 @@ el('media-panel').innerHTML = `
       <button id="next-track" aria-label="Следующий трек">❯</button>
     </div>
     <label class="volume">Фон<input id="bg-level" type="range" min="0" max="100" value="38"></label>
-    <label class="volume">Ролики и песни<input id="clip-level" type="range" min="0" max="100" value="80"></label>
-    <div id="queue"></div>
-    <label class="choose-music">Выбрать песни<input id="playlist-files" type="file" accept="audio/*" multiple></label>
-    <label class="choose-music" hidden>Выбрать папку<input id="playlist-folder" type="file" webkitdirectory multiple></label>
-    <p class="player-note">Песни сохранятся в этом браузере. Новый выбор заменит плейлист. На сервер ничего не отправляется.</p>
-    <p id="storage-note" role="status"></p>
-    <button id="forget-music" hidden>Удалить плейлист из браузера</button>
     <p id="player-feedback" role="status"></p>
     <button id="manage-remote">Пульт ведущего</button>
-    <details>
-      <summary>Угадай песню · <span id="ready-count"></span></summary>
-      <p class="player-note">Песни из плейлиста подбираются по названию. Для замены нажмите на нужную строку. Отдельные записи для конкурса сохраняются в этом браузере и не играют фоном.</p>
-      <div id="answers"></div>
-      <button id="forget-answers" hidden>Удалить отдельные записи</button>
-      <p id="answer-note" role="status"></p>
-    </details>
-    <details>
-      <summary>Голоса ведущего</summary>
-      <label class="volume">Ведущий<select data-voice="mandarin-host" data-name="Евгений"></select></label>
-      <label class="volume">Диктор<select data-voice="mandarin-announcer" data-name="Айдар"></select></label>
-      <p class="player-note">Евгений ведёт игру, Айдар читает шуточные объявления. Вместо них можно выбрать русские голоса устройства.</p>
-      <label class="choose-music">Выбрать реплики<input id="recordings" type="file" accept=".mp3,.m4a,.wav" multiple></label>
-      <p class="player-note">Свои записи заменяют голос до перезагрузки. Например, welcome.mp3 для приветствия. Файлы остаются на устройстве.</p>
-      <p id="recording-count" role="status"></p>
+    <details id="settings">
+      <summary>Настройки</summary>
+      <label class="volume">Ролики и песни<input id="clip-level" type="range" min="0" max="100" value="80"></label>
+      <div id="queue"></div>
+      <label class="choose-music">Выбрать песни<input id="playlist-files" type="file" accept="audio/*" multiple></label>
+      <label class="choose-music" hidden>Выбрать папку<input id="playlist-folder" type="file" webkitdirectory multiple></label>
+      <p class="player-note">Песни сохранятся в этом браузере. Новый выбор заменит плейлист. На сервер ничего не отправляется.</p>
+      <p id="storage-note" role="status"></p>
+      <button id="forget-music" hidden>Удалить плейлист из браузера</button>
+      <details>
+        <summary>Угадай песню · <span id="ready-count"></span></summary>
+        <p class="player-note">Песни из плейлиста подбираются по названию. Для замены нажмите на нужную строку. Отдельные записи для конкурса сохраняются в этом браузере и не играют фоном.</p>
+        <div id="answers"></div>
+        <button id="forget-answers" hidden>Удалить отдельные записи</button>
+        <p id="answer-note" role="status"></p>
+      </details>
+      <details>
+        <summary>Голоса ведущего</summary>
+        <label class="volume">Ведущий<select data-voice="mandarin-host" data-name="Евгений"></select></label>
+        <label class="volume">Диктор<select data-voice="mandarin-announcer" data-name="Айдар"></select></label>
+        <p class="player-note">Евгений ведёт игру, Айдар читает шуточные объявления. Вместо них можно выбрать русские голоса устройства.</p>
+        <label class="choose-music">Выбрать реплики<input id="recordings" type="file" accept=".mp3,.m4a,.wav" multiple></label>
+        <p class="player-note">Свои записи заменяют голос до перезагрузки. Например, welcome.mp3 для приветствия. Файлы остаются на устройстве.</p>
+        <p id="recording-count" role="status"></p>
+      </details>
     </details>
   </dialog>`
 el('meme').innerHTML = `
-  <a id="hint-source" target="_blank" rel="noopener noreferrer" hidden>
-    <img alt="Открыть исходный мем" id="hint-image">
-    <span hidden>Открыть мем ↗</span>
-    <output aria-live="polite"></output>
-  </a>
-  <video playsinline preload="auto" aria-label="Видеошутка"></video>
+  <img alt="Подсказка" id="hint-image" hidden>
+  <video playsinline disablepictureinpicture preload="auto" aria-label="Видеошутка"></video>
   <div class="meme-actions">
-    <a id="open-show" hidden>Открыть в окне шоу</a>
     <button id="meme-replay">Ещё раз</button>
     <label class="choose-meme" hidden>Заменить мем<input id="meme-file" type="file" accept="video/*,image/*" disabled></label>
     <button id="meme-reset" hidden>Вернуть оригинал</button>
@@ -65,7 +63,6 @@ const video = el('meme').querySelector('video')
 let context, bed, duck, clips
 let queue = [], position = 0, musicUrl
 let active, pending, selected
-let playerHint
 const inputs = new WeakMap()
 const replacements = new Map()
 el('external-music').hidden = !window.mandarinMix
@@ -78,7 +75,6 @@ function mixBackground(quiet, seconds = 0.55) {
 
 export const presenter = createSpeaker(el('presenter'), speaking => {
   if (speaking) {
-    playerHint?.destroy()
     silenceClip()
   }
   mixBackground(speaking, 0.25)
@@ -128,7 +124,6 @@ el('bg-level').oninput = e => {
 }
 el('clip-level').oninput = e => {
   if (context) fade(clips, e.target.value / 100, 0.08)
-  playerHint?.volume()
 }
 el('open-player').onclick = () => player.showModal()
 el('close-player').onclick = () => player.close()
@@ -137,13 +132,30 @@ el('manage-remote').onclick = () => {
   el('pair-start').click()
 }
 
+let external = null
+el('external-music').addEventListener('transport', event => {
+  if (external?.paused === event.detail?.paused) return
+  external = event.detail
+  if (external) music.pause()
+  updatePlayer()
+})
+
+async function controlMusic(command) {
+  const ok = await window.mandarinMusic(command).catch(() => false)
+  el('player-feedback').textContent = ok ? '' : 'Проверьте вкладку Яндекс Музыки и вход в аккаунт.'
+}
+
 function updatePlayer() {
-  const stopped = music.paused
+  const stopped = external ? external.paused : music.paused
+  const available = !!external || queue.length > 0
   el('toggle-music').classList.toggle('playing', !stopped)
-  el('toggle-music').setAttribute('aria-label', !queue.length ? 'Выбрать музыку' : stopped ? 'Включить музыку' : 'Поставить музыку на паузу')
-  player.querySelector('.player-controls').hidden = !queue.length
+  el('toggle-music').setAttribute('aria-label', !available ? 'Выбрать музыку' : stopped ? 'Включить музыку' : 'Поставить музыку на паузу')
+  player.querySelector('.player-controls').hidden = !available
   el('play-track').textContent = stopped ? 'Играть' : 'Пауза'
-  el('track-name').textContent = queue[position]?.title ?? (window.mandarinMix ? 'Фон из соседней вкладки' : 'Выберите любимые песни на устройстве ведущего.')
+  el('track-name').textContent = external || !queue.length ? 'Хиты Нового года' : queue[position].title
+  el('open-playlist').hidden = available
+  el('bg-level').parentElement.hidden = !available && !window.mandarinMix
+  player.classList.toggle('yandex', !!external)
   for (const [i, button] of [...el('queue').children].entries()) {
     button.setAttribute('aria-current', String(i === position))
   }
@@ -280,10 +292,11 @@ el('forget-music').onclick = () => {
 updatePlayer()
 music.onplaying = music.onpause = updatePlayer
 music.onended = () => choose(position+1)
-el('next-track').onclick = () => choose(position+1)
-el('prev-track').onclick = () => choose(position-1)
+el('next-track').onclick = () => external ? controlMusic('next') : choose(position+1)
+el('prev-track').onclick = () => external ? controlMusic('previous') : choose(position-1)
 el('play-track').onclick = el('toggle-music').onclick = () => {
-  if (!queue.length) player.showModal()
+  if (external) controlMusic(external.paused ? 'play' : 'pause')
+  else if (!queue.length) player.showModal()
   else if (!music.src) choose(0)
   else if (music.paused) playMusic()
   else music.pause()
@@ -374,59 +387,38 @@ function replay() {
 }
 
 export function showMeme(index) {
-  playerHint?.destroy()
-  playerHint = null
   silenceClip()
   presenter.stop()
   selected = index
   el('meme').hidden = false
   document.body.classList.add('has-meme')
-  el('meme-reset').hidden = el('meme-file').disabled || !replacements.has(index)
-  el('meme-error').textContent = ''
-  const source = generations[index][1]
   const local = replacements.get(index)
+  el('meme-reset').hidden = el('meme-file').disabled || !local
+  el('meme-error').textContent = ''
   hintStorage.textContent = local ? 'Локальная подсказка' : ''
-  const link = el('hint-source')
-  link.querySelector('output').textContent = ''
-  const openShow = el('open-show')
-  openShow.hidden = true
   const image = el('hint-image')
-  const youtube = !local && source.startsWith('https://www.youtube.com/')
-  const still = local ? local.image : !youtube && source.startsWith('https:')
-  el('meme-replay').hidden = still
-  video.hidden = still || youtube
-  link.hidden = !video.hidden
-  if (video.hidden) {
-    link.href = local?.url || source
-    link.title = youtube ? 'Открыть ролик на YouTube' : 'Открыть мем'
-    image.hidden = false
-    // Keep the space reserved while the browser replaces the previous bitmap.
+  const still = local ? local.image : index < mainWords
+  el('meme-replay').hidden = video.hidden = still
+  image.hidden = !still
+  image.onload = image.onerror = video.onloadeddata = video.onerror = null
+  if (still) {
     image.style.visibility = 'hidden'
-    image.onload = () => { image.style.visibility = '' }
+    image.onload = () => {
+      image.style.setProperty('--ratio', image.naturalWidth / image.naturalHeight)
+      image.style.visibility = ''
+    }
     image.onerror = () => {
       image.hidden = true
-      link.querySelector('span').hidden = false
+      el('meme-error').textContent = 'Подсказка недоступна.'
     }
-    link.querySelector('span').hidden = true
     const number = String(index+1).padStart(2,'0')
     image.src = local?.url || './word-hints/' + number + (number === '04' ? '.png' : '.jpg')
-    if (youtube) {
-      const id = new URL(source).searchParams.get('v')
-      playerHint = youtubeHint(id, link, {
-        failed:() => {
-          if (!navigator.platform.startsWith('Mac') || navigator.maxTouchPoints > 1 || location.hash.startsWith('#word=')) return
-          openShow.href = 'mandarin-buzzer://word/' + (index + 1)
-          openShow.hidden = false
-        },
-        mix:mixBackground, level:() => Number(el('clip-level').value)
-      })
-    }
     return
   }
-  const src = local?.url || source
+  const src = local?.url || generations[index][1]
   if (video.getAttribute('src') !== src || video.error) video.src = src
   video.onloadeddata = () => {
-    if (el('meme').hidden) return
+    video.style.setProperty('--ratio', video.videoWidth / video.videoHeight)
     el('meme').scrollIntoView({block:'nearest',behavior:'instant'})
   }
   if (video.readyState >= 2) video.onloadeddata()
@@ -438,8 +430,7 @@ export function showMeme(index) {
 }
 
 export function leaveRound() {
-  playerHint?.destroy()
-  playerHint = null
+  video.onerror = video.onloadeddata = null
   silenceClip()
   clearTimeout(endTimer)
   if (clipUrl) {

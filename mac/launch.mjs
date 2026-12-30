@@ -2,7 +2,6 @@ import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { connectMixer } from './mixer.mjs'
-import { videoRoute } from './video-route.mjs'
 import { connectFullscreen } from './fullscreen.mjs'
 import { importHints } from './import-hints.mjs'
 
@@ -20,7 +19,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel:'chrome', headless:false, viewport:null, ignoreDefaultArgs:true,
   // Narrow windows get a mobile player with no volume control.
   args:['--user-data-dir=' + profile, '--remote-debugging-pipe', '--window-size=1280,800',
-    '--no-first-run', '--no-default-browser-check', ...videoRoute(process.env.MANDARIN_VIDEO_PORT), 'about:blank']
+    '--no-first-run', '--no-default-browser-check', 'about:blank']
 })
 try {
   const show = context.pages()[0]
@@ -30,10 +29,13 @@ try {
   }
   await connectFullscreen(context, site)
   const music = musicURL ? await context.newPage() : null
-  if (music) await connectMixer(show, music, showURL.href)
+  if (music) await connectMixer(show, music, showURL.href, musicURL.href)
   await show.goto(showURL.href,{waitUntil:'domcontentloaded'})
   // Open the official UI only. Playback and sign-in are manual.
-  if (music) await music.goto(musicURL.href,{waitUntil:'commit'})
+  if (music) {
+    await music.goto(musicURL.href,{waitUntil:'commit'}).catch(() => {})
+    await show.bringToFront()
+  }
   context.on('page', watch)
   for (const page of context.pages()) watch(page)
   function watch(page) {

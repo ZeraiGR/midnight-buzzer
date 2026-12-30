@@ -1,6 +1,6 @@
 const playerOrigin = 'https://music.yandex.ru'
 
-// Operate only the volume slider. The user starts playback in the official player.
+// Only the official player's visible controls are used.
 function volume({origin, level}) {
   if (location.origin !== origin) return null
   const slider = document.querySelector('input[type="range"][max="1"][aria-label="Управление громкостью"],input[type="range"][max="1"][class*="ChangeVolume_slider"]')
@@ -14,9 +14,28 @@ function volume({origin, level}) {
   return slider.valueAsNumber
 }
 
-export async function connectMixer(show, player, showURL) {
+const bar = 'section[class*="PlayerBar"]'
+const playlistButton = '[class*="PageHeaderPlaylist_mainControls"] button[aria-label="Воспроизведение"]'
+
+export async function connectMixer(show, player, showURL, playlistURL) {
   let base, quiet = false, ramp, timer, stopped = false
-  const isShow = () => show.url().split(/[?#]/)[0] === showURL
+  const isShow = () => show.url().split(/[?#]/)[0] === showURL.split(/[?#]/)[0]
+  const isPlaylist = () => playlistURL && !player.isClosed() &&
+    player.url().split(/[?#]/)[0] === playlistURL.split(/[?#]/)[0] && new URL(playlistURL).origin === playerOrigin
+  let started = false
+  await show.exposeBinding('mandarinMusic', async ({frame}, command) => {
+    if (frame !== show.mainFrame() || !isShow() || stopped || !isPlaylist()) return false
+    const buttons = new Map([
+      ['previous', 'Предыдущая песня'], ['next', 'Следующая песня'],
+      ['pause', 'Пауза'], ['play', 'Воспроизведение']
+    ])
+    if (!buttons.has(command)) return false
+    const first = command === 'play' && !started
+    if (!started && command !== 'play') return false
+    const button = player.locator(first ? playlistButton : bar + ' button[aria-label="' + buttons.get(command) + '"]')
+    if (await button.count() !== 1 || !await button.isVisible() || !isPlaylist()) return false
+    return button.click({timeout:1800}).then(() => true, () => false)
+  })
   const adjust = level => {
     if (player.isClosed() || !player.url().startsWith(playerOrigin + '/')) return null
     return player.evaluate(volume, {origin:playerOrigin, level}).catch(() => null)
@@ -55,15 +74,24 @@ export async function connectMixer(show, player, showURL) {
       if (quiet && !ramp && base != null && actual > base * 0.08 + 0.01) fade(180)
     }
     if (!ramp && isShow()) {
-      await show.evaluate(({available, base}) => {
+      const state = isPlaylist() ? await player.evaluate(({bar,playlistButton}) => {
+        const panel = document.querySelector(bar)
+        const paused = !panel?.querySelector('button[aria-label="Пауза"]')
+        if (!panel || (paused && !panel.querySelector('button[aria-label="Воспроизведение"]'))) return null
+        return {paused, canStart:!!document.querySelector(playlistButton)}
+      }, {bar,playlistButton}).catch(() => null) : null
+      if (state && !state.paused) started = true
+      await show.evaluate(({available, base, transport}) => {
         const status = document.getElementById('external-music')
         if (!status) return
-        const text = available ? 'Яндекс Музыка · приглушение подключено' :
+        const text = transport ? 'Яндекс Музыка' :
+          available ? 'Яндекс Музыка · запускайте песни во второй вкладке. Приглушение подключено.' :
           'Регулятор Яндекса недоступен. Разверните окно Chrome и проверьте вторую вкладку. Если закрыли её, перезапустите приложение.'
         if (status.textContent !== text) status.textContent = text
+        status.dispatchEvent(new CustomEvent('transport',{detail:transport}))
         const bg = document.getElementById('bg-level')
         if (available && base != null && !bg.matches(':active')) bg.value = Math.round(base * 100)
-      }, {available:actual != null, base}).catch(() => {})
+      }, {available:actual != null, base, transport:actual != null && state && (started || state.canStart) ? state : null}).catch(() => {})
     }
     schedule(ramp && actual != null ? 24 : 400)
   }
