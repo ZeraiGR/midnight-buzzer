@@ -27,11 +27,12 @@
 #queue button { width:100%; border:0; border-radius:9px; text-align:left; font-size:.92em; background:transparent; overflow-wrap:anywhere; display:block }
 #queue [aria-current=true] { color:#ffdd7d; background:#eeb64920 }
 .choose-music, .choose-meme { position:relative; overflow:hidden; display:block; text-align:center }
+.choose-music + .choose-music { margin-top:.5em; background:#126355; color:#fff6dd }
 .choose-music input,.choose-meme input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
 .choose-music:focus-within,.choose-meme:focus-within { outline:3px solid white; outline-offset:3px }
 .player-note,#player-feedback,#meme-error { margin:.65em 0 0; font-weight:400; font-size:.84em }
 #player-feedback:empty,#meme-error:empty { display:none }
-#player #originals { margin-top:.5em; font-size:.88em }
+#storage-note,#forget-music { margin-top:.6em; font-size:.86em }
 #meme { width:min(100%,95vh,960px) }
 #meme video { display:block; width:100%; aspect-ratio:16/9; border-radius:1em; background:#061838; box-shadow:0 .4em 1em #020d233b }
 #meme video:not(.visible) { opacity:0 }

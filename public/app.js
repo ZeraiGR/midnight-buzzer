@@ -1,6 +1,7 @@
 import { connect } from './client.js'
 
 const $ = selector => document.querySelector(selector)
+if (window === window.top) $('.portrait-frame').hidden = false
 const main = $('main')
 const room = new URLSearchParams(location.search).get('room')
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')

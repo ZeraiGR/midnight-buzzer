@@ -185,3 +185,16 @@ summary { font-size:.8em }
   .stage { gap:.78em }
   .board button { padding:.32em 0 }
 }
+@media (min-width:781px) {
+  body:has(.portrait-frame:not([hidden])) { padding-left:var(--frame-space); padding-right:3vw }
+}
+@media (max-width:780px) {
+  html:has(.portrait-frame:not([hidden])) { scroll-padding-top:var(--frame-bar) }
+  .portrait-frame:not([hidden]) + header {
+    position:sticky; top:0; z-index:3; background:#073c30;
+    margin-inline:-4vw; padding:6px 3vw 6px var(--frame-space);
+    min-height:var(--frame-bar); flex-wrap:wrap; justify-content:center; align-content:center;
+  }
+  .portrait-frame:not([hidden]) + header .brand svg { display:none }
+  .portrait-frame:not([hidden]) + header nav { flex-wrap:wrap; justify-content:center }
+}

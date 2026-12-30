@@ -8,6 +8,7 @@
   <link rel="icon" href="./mandarin.svg">
   <link rel="stylesheet" href="./example.css">
   <link rel="stylesheet" href="./media.css">
+  <link rel="stylesheet" href="./portrait.css">
   <script type="module" src="./winter.js"></script>
   <script type="module" src="./example.js"></script>
 </head>
@@ -18,24 +19,26 @@
     <img class="sleigh" src="./sleigh.svg" alt="">
     <canvas id="snow"></canvas>
   </div>
+  <a class="portrait-frame" href="./credits.html" target="_blank" rel="noopener" aria-label="Владимир Путин. Авторы и лицензии">
+    <img id="portrait" src="./portrait.png" alt="Владимир Путин">
+  </a>
   <header>
     <b>Семейное шоу</b>
     <time></time>
     <div class="controls">
       <button id="open-player">Музыка</button>
-      <button id="toggle-music" aria-label="Включить музыку">▶</button>
+      <button id="toggle-music" aria-label="Выбрать музыку">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path class="play-icon" d="M7 4.8a1 1 0 0 1 1.52-.85l12 7.2a1 1 0 0 1 0 1.7l-12 7.2A1 1 0 0 1 7 19.2Z"/>
+          <path class="pause-icon" d="M5 5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1Zm9 0a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1Z"/>
+        </svg>
+      </button>
     </div>
   </header>
   <div id="media-panel"></div>
   <main>
     <div class="intro">
-      <div class="headline">
-        <h1>Новогодний<br><em>вечер!</em></h1>
-        <div class="cameo">
-          <img id="portrait" src="./portrait.png" alt="Владимир Путин">
-          <a href="./credits.html" target="_blank" rel="noopener">Фото · kremlin.ru</a>
-        </div>
-      </div>
+      <h1>Новогодний<br><em>вечер!</em></h1>
       <p>Сегодня выясним, кто самый хитрый, кто самый музыкальный и кто вообще в курсе, что происходит.</p>
       <p>Впереди 4 конкурса, неожиданные сюрпризы и возможность официально поспорить с родственниками.</p>
       <strong>Проигрывать можно. Скучать запрещено!</strong>

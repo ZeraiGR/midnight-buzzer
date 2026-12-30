@@ -33,10 +33,10 @@ async function start(dbPath, urls = {}) {
   } }
 }
 
-test('Music and video support seeking and reject unsatisfiable ranges', async t => {
+test('Videos support seeking and reject unsatisfiable ranges', async t => {
   const app = await start()
   t.after(() => app.close())
-  for (const [file, type] of [['/music/track-1.mp3','audio/mpeg'], ['/memes/01.mp4','video/mp4']]) {
+  for (const [file, type] of [['/memes/01.mp4','video/mp4'], ['/memes/14.mp4','video/mp4']]) {
     const url = app.origin + file
     const head = await fetch(url, {method:'HEAD'})
     assert.equal(head.headers.get('content-type'), type)

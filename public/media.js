@@ -1,5 +1,3 @@
-import { tracks } from './tracks.js'
-
 const el = id => document.getElementById(id)
 el('media-panel').innerHTML = `
   <audio id="background-track" preload="none"></audio>
@@ -7,7 +5,7 @@ el('media-panel').innerHTML = `
     <div class="player-top"><h2 id="playlist-title">Музыка вечера</h2>
       <button id="close-player" aria-label="Закрыть">×</button></div>
     <p id="track-name" aria-live="polite"></p>
-    <div class="player-controls">
+    <div class="player-controls" hidden>
       <button id="prev-track" aria-label="Предыдущий трек">❮</button>
       <button id="play-track">Играть</button>
       <button id="next-track" aria-label="Следующий трек">❯</button>
@@ -15,9 +13,11 @@ el('media-panel').innerHTML = `
     <label class="volume">Фон<input id="bg-level" type="range" min="0" max="100" value="38"></label>
     <label class="volume">Ролики и песни<input id="clip-level" type="range" min="0" max="100" value="80"></label>
     <div id="queue"></div>
-    <label class="choose-music">Выбрать свои песни<input id="playlist-files" type="file" accept="audio/*" multiple></label>
-    <p class="player-note">Можно выбрать сразу несколько песен. Они останутся в этой вкладке.</p>
-    <button id="originals" hidden>Вернуть музыку вечера</button>
+    <label class="choose-music">Выбрать песни<input id="playlist-files" type="file" accept="audio/*" multiple></label>
+    <label class="choose-music" hidden>Выбрать папку<input id="playlist-folder" type="file" webkitdirectory multiple></label>
+    <p class="player-note">Песни сохранятся в этом браузере. Новый выбор заменит плейлист. На сервер ничего не отправляется.</p>
+    <p id="storage-note" role="status"></p>
+    <button id="forget-music" hidden>Удалить плейлист из браузера</button>
     <p id="player-feedback" role="status"></p>
   </dialog>`
 el('meme').innerHTML = `
@@ -33,7 +33,7 @@ const music = el('background-track')
 const player = el('player')
 const video = el('meme').querySelector('video')
 let context, bed, duck, clips
-let queue = tracks, position = 0, musicUrl, started = false
+let queue = [], position = 0, musicUrl
 let active, pending, selected
 const inputs = new WeakMap()
 const replacements = new Map()
@@ -81,10 +81,11 @@ el('close-player').onclick = () => player.close()
 
 function updatePlayer() {
   const stopped = music.paused
-  el('toggle-music').textContent = stopped ? '▶' : 'Ⅱ'
-  el('toggle-music').setAttribute('aria-label', stopped ? 'Включить музыку' : 'Поставить музыку на паузу')
+  el('toggle-music').classList.toggle('playing', !stopped)
+  el('toggle-music').setAttribute('aria-label', !queue.length ? 'Выбрать музыку' : stopped ? 'Включить музыку' : 'Поставить музыку на паузу')
+  player.querySelector('.player-controls').hidden = !queue.length
   el('play-track').textContent = stopped ? 'Играть' : 'Пауза'
-  el('track-name').textContent = queue[position].title
+  el('track-name').textContent = queue[position]?.title ?? 'Выберите любимые песни на устройстве ведущего.'
   for (const [i, button] of [...el('queue').children].entries()) {
     button.setAttribute('aria-current', String(i === position))
   }
@@ -92,7 +93,6 @@ function updatePlayer() {
 
 function playMusic() {
   unlock()
-  started = true
   el('player-feedback').textContent = ''
   music.play().catch(error => {
     if (error.name === 'AbortError') return
@@ -105,45 +105,115 @@ function choose(i) {
   position = (i + queue.length) % queue.length
   const track = queue[position]
   if (musicUrl) URL.revokeObjectURL(musicUrl)
-  musicUrl = track.file ? URL.createObjectURL(track.file) : null
-  music.src = musicUrl || track.src
+  musicUrl = URL.createObjectURL(track.file)
+  music.src = musicUrl
   updatePlayer()
   playMusic()
 }
 
 function list() {
+  el('forget-music').hidden = !queue.length
   el('queue').replaceChildren(...queue.map(({title}, i) => {
     const item = document.createElement('button')
     item.textContent = (i+1) + '. ' + title
     item.onclick = () => choose(i)
     return item
   }))
-  el('originals').hidden = queue === tracks
 }
-list()
+// A single transaction replaces the whole list, including its private file copies.
+function playlistStorage(files) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('mandarin-player', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('music')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      try {
+        const tx = db.transaction('music', files ? 'readwrite' : 'readonly')
+        const store = tx.objectStore('music')
+        const op = !files ? store.get('songs') : files.length ? store.put(files, 'songs') : store.delete('songs')
+        tx.oncomplete = () => resolve(op.result)
+        tx.onabort = () => reject(tx.error)
+      } catch (error) {
+        reject(error)
+      } finally {
+        db.close()
+      }
+    }
+  })
+}
+
+const storageNote = el('storage-note')
+async function savePlaylist() {
+  const songs = queue
+  storageNote.textContent = songs.length ? 'Сохраняем на устройстве…' : 'Удаляем плейлист…'
+  try {
+    await playlistStorage(songs)
+    if (songs === queue) storageNote.textContent = songs.length ? 'Плейлист сохранён в этом браузере.' : 'Локальная копия удалена.'
+  } catch {
+    if (songs !== queue) return
+    el('forget-music').hidden = false
+    storageNote.textContent = songs.length ? 'Не удалось сохранить плейлист. Новые песни доступны до закрытия страницы.' : 'Не удалось удалить копию. Очистите данные сайта в браузере.'
+  }
+}
+
+let libraryChanged = false
+playlistStorage().then(songs => {
+  if (libraryChanged || !songs?.length) return
+  queue = songs
+  list()
+  updatePlayer()
+}).catch(() => {
+  if (!libraryChanged) storageNote.textContent = 'Хранилище браузера недоступно. Выберите песни для этой вкладки.'
+})
+
+el('forget-music').onclick = () => {
+  libraryChanged = true
+  music.pause()
+  music.removeAttribute('src')
+  music.load()
+  if (musicUrl) URL.revokeObjectURL(musicUrl)
+  musicUrl = null
+  queue = []
+  position = 0
+  el('player-feedback').textContent = ''
+  list()
+  updatePlayer()
+  savePlaylist()
+}
+
 updatePlayer()
 music.onplaying = music.onpause = updatePlayer
 music.onended = () => choose(position+1)
 el('next-track').onclick = () => choose(position+1)
 el('prev-track').onclick = () => choose(position-1)
 el('play-track').onclick = el('toggle-music').onclick = () => {
-  if (!music.src) choose(0)
+  if (!queue.length) player.showModal()
+  else if (!music.src) choose(0)
   else if (music.paused) playMusic()
   else music.pause()
 }
-el('playlist-files').onchange = e => {
-  const files = Array.from(e.target.files)
-  if (!files.length) return
-  queue = files.map(file => ({file, title:file.name.replace(/\.[^.]+$/, '')}))
+const folder = el('playlist-folder')
+folder.parentElement.hidden = !('webkitdirectory' in folder)
+folder.onchange = el('playlist-files').onchange = e => {
+  const files = Array.from(e.target.files).filter(file =>
+    file.type.startsWith('audio/') || /\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(file.name))
   e.target.value = ''
+  if (!files.length) {
+    el('player-feedback').textContent = 'Аудиозаписей не нашлось. Выберите песни в формате MP3 или M4A.'
+    return
+  }
+  if (e.target === folder) files.sort((a,b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath, 'ru', {numeric:true}))
+  libraryChanged = true
+  queue = files.map(file => ({file, title:file.name.replace(/\.[^.]+$/, '')}))
   list()
   choose(0)
+  savePlaylist()
 }
-el('originals').onclick = () => { queue = tracks; list(); choose(0) }
 
 export function enterContest(mode) {
   document.body.dataset.scene = mode
-  if (!started) choose(0)
+  if (queue.length && !music.src) choose(0)
 }
 
 function finishClip(source) {
