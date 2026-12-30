@@ -136,6 +136,9 @@ article { display:flex; flex-direction:column; justify-content:center; align-ite
 #text,#solution { white-space:pre-line; max-width:42em; font-size:1.23em }
 #solution { color:#ffda69; font-weight:600 }
 .actions { display:flex; align-items:center; justify-content:center; gap:.9em; flex-wrap:wrap; max-width:100% }
+.remote-online .actions,
+.remote-online #meme-replay,
+.remote-online .meme-actions:has(.choose-meme[hidden]) { display:none }
 #feedback:empty { display:none }
 #feedback { font-size:.8em }
 body.has-meme article { padding:1vh var(--frame-space) 2vh; gap:.4em; background:#04203c52 }

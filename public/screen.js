@@ -57,9 +57,11 @@ function controls(show) {
     view.body = ($('solution').hidden ? $('text') : $('solution')).textContent
     const notice = show.notice()
     if (notice) view.answer = notice
-    button($('reveal'),'reveal',null,'main')
-    button($('next'),'next',null,$('reveal').hidden ? 'main' : '')
-    button($('meme-replay'),'repeat','Повторить мем')
+    // The paired screen hides these controls with CSS. The slide still owns their state.
+    const reveal = $('reveal'), next = $('next')
+    if (!reveal.hidden) action('reveal',reveal.textContent,() => reveal.click(),'main')
+    action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
+    if (!$('meme').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
     if (show.available()) action('previous','Назад',show.run,'quiet')
   } else {
     const doc = frame ? frame.contentDocument : document
@@ -141,6 +143,7 @@ export function setupRemote(trigger, show) {
     approve.hidden = msg.type !== 'confirm'
     code.textContent = msg.code || ''
     online = msg.type === 'ready' && msg.online
+    document.body.classList.toggle('remote-online', online)
     if (!online) setEditor(show, false)
     if (msg.type === 'invite') {
       status.textContent = 'Отсканируйте QR или введите код в пульте. На подключение есть две минуты.'
