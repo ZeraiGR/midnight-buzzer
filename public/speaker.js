@@ -5,7 +5,7 @@ export function createSpeaker(button, mix = () => {}) {
   const feedback = document.getElementById('speech-feedback')
   const files = new Map()
   const selects = [...document.querySelectorAll('[data-voice]')]
-  let line, playing, timeout
+  let line, playing, timeout, pending
 
   function fillVoices() {
     const list = voices()
@@ -35,7 +35,9 @@ export function createSpeaker(button, mix = () => {}) {
   function stop() {
     clearTimeout(timeout)
     feedback.hidden = true
-    if (!playing) return
+    if (!playing && !pending) return
+    clearTimeout(pending)
+    pending = null
     const previous = playing
     playing = null
     if (previous instanceof Audio) {
@@ -43,7 +45,7 @@ export function createSpeaker(button, mix = () => {}) {
       if (previous.src.startsWith('blob:')) URL.revokeObjectURL(previous.src)
       previous.removeAttribute('src')
       previous.load()
-    } else synth.cancel()
+    } else if (previous) synth.cancel()
     mix(false)
     button.setAttribute('aria-pressed', 'false')
   }
@@ -94,15 +96,20 @@ export function createSpeaker(button, mix = () => {}) {
     }
   }
   button.onclick = () => {
-    if (!line || playing) return stop()
+    if (!line || playing || pending) return stop()
     stop()
     const role = line.official ? 1 : 0
     const file = files.get(line.id)
     button.setAttribute('aria-pressed', 'true')
-    mix(true)
-    if (file) play(role, URL.createObjectURL(file))
-    else if (selects[role]?.value) play(role)
-    else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3?v=2', true)
+    const delay = mix(true)
+    const begin = () => {
+      pending = null
+      if (file) play(role, URL.createObjectURL(file))
+      else if (selects[role]?.value) play(role)
+      else play(role, './voice/' + encodeURIComponent(line.id) + '.mp3?v=2', true)
+    }
+    if (delay) pending = setTimeout(begin, delay)
+    else begin()
   }
   window.addEventListener('pagehide', stop)
   return {

@@ -9,6 +9,7 @@ el('media-panel').innerHTML = `
     <div class="player-top"><h2 id="playlist-title">Музыка вечера</h2>
       <button id="close-player" aria-label="Закрыть">×</button></div>
     <p id="track-name" aria-live="polite"></p>
+    <p id="external-music" class="player-note" role="status" hidden></p>
     <div class="player-controls" hidden>
       <button id="prev-track" aria-label="Предыдущий трек">❮</button>
       <button id="play-track">Играть</button>
@@ -58,10 +59,18 @@ let queue = [], position = 0, musicUrl
 let active, pending, selected
 const inputs = new WeakMap()
 const replacements = new Map()
+el('external-music').hidden = !window.mandarinMix
+
+// Only the Mac launcher provides this local volume control.
+function mixBackground(quiet, seconds = 0.55) {
+  if (context) fade(duck, quiet ? 0.08 : 1, quiet ? seconds : 1.05)
+  window.mandarinMix?.(quiet)
+}
 
 export const presenter = createSpeaker(el('presenter'), speaking => {
   if (speaking) silenceClip()
-  if (context) fade(duck, speaking ? 0.08 : 1, speaking ? 0.25 : 1.05)
+  mixBackground(speaking, 0.25)
+  return speaking && window.mandarinMix ? 550 : 0
 })
 
 function fade(gain, target, seconds) {
@@ -100,7 +109,11 @@ function unlock() {
   if (context.state === 'suspended') context.resume()
 }
 
-el('bg-level').oninput = e => { if (context) fade(bed, e.target.value / 100, 0.08) }
+el('bg-level').oninput = e => {
+  const level = e.target.value / 100
+  if (context) fade(bed, level, 0.08)
+  window.mandarinMix?.(level)
+}
 el('clip-level').oninput = e => { if (context) fade(clips, e.target.value / 100, 0.08) }
 el('open-player').onclick = () => player.showModal()
 el('close-player').onclick = () => player.close()
@@ -115,7 +128,7 @@ function updatePlayer() {
   el('toggle-music').setAttribute('aria-label', !queue.length ? 'Выбрать музыку' : stopped ? 'Включить музыку' : 'Поставить музыку на паузу')
   player.querySelector('.player-controls').hidden = !queue.length
   el('play-track').textContent = stopped ? 'Играть' : 'Пауза'
-  el('track-name').textContent = queue[position]?.title ?? 'Выберите любимые песни на устройстве ведущего.'
+  el('track-name').textContent = queue[position]?.title ?? (window.mandarinMix ? 'Фон из соседней вкладки' : 'Выберите любимые песни на устройстве ведущего.')
   for (const [i, button] of [...el('queue').children].entries()) {
     button.setAttribute('aria-current', String(i === position))
   }
@@ -244,7 +257,7 @@ folder.onchange = el('playlist-files').onchange = e => {
 
 export function enterContest(mode) {
   document.body.dataset.scene = mode
-  if (queue.length && !music.src) choose(0)
+  if (queue.length && !music.src && !window.mandarinMix) choose(0)
 }
 
 function finishClip(source) {
@@ -252,7 +265,7 @@ function finishClip(source) {
   clearTimeout(pending)
   pending = null
   active = null
-  fade(duck, 1, 1.05)
+  mixBackground(false)
 }
 
 export function silenceClip() {
@@ -279,8 +292,8 @@ export function playClip(source, start, failed) {
   }
   const level = inputs.get(source)
   active = source
-  const wait = music.paused ? 0 : 550
-  fade(duck, 0.08, wait / 1000)
+  const wait = music.paused && !window.mandarinMix ? 0 : 550
+  mixBackground(true, wait / 1000)
   fade(level, 0, 0.08)
   const begin = () => {
     pending = null
