@@ -59,7 +59,7 @@ export async function connectMixer(show, player, showURL) {
         const status = document.getElementById('external-music')
         if (!status) return
         const text = available ? 'Яндекс Музыка · приглушение подключено' :
-          'Регулятор Яндекса недоступен. Проверьте вторую вкладку. Если закрыли её, перезапустите приложение.'
+          'Регулятор Яндекса недоступен. Разверните окно Chrome и проверьте вторую вкладку. Если закрыли её, перезапустите приложение.'
         if (status.textContent !== text) status.textContent = text
         const bg = document.getElementById('bg-level')
         if (available && base != null && !bg.matches(':active')) bg.value = Math.round(base * 100)

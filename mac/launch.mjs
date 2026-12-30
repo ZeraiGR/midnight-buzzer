@@ -14,7 +14,8 @@ const profile = resolve(directory)
 mkdirSync(profile,{recursive:true, mode:0o700})
 const context = await chromium.launchPersistentContext(profile, {
   channel:'chrome', headless:false, viewport:null, ignoreDefaultArgs:true,
-  args:['--user-data-dir=' + profile, '--remote-debugging-pipe',
+  // Narrow windows get a mobile player with no volume control.
+  args:['--user-data-dir=' + profile, '--remote-debugging-pipe', '--window-size=1280,800',
     '--no-first-run', '--no-default-browser-check', 'about:blank']
 })
 try {
