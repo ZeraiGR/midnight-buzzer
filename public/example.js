@@ -1,5 +1,5 @@
 import { connect } from './client.js'
-import { openChorus, closeChorus, restChorus } from './chorus.js'
+import { chorusAnswer, openChorus, closeChorus, restChorus } from './chorus.js'
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine, secretExamples, secretRule } from './lines.js'
@@ -173,6 +173,7 @@ function closeSecrets() {
 
 setupRemote(el('pair-start'), {
   controlMusic,
+  chorusAnswer,
   setRest,
   setVideoEditor,
   notice: () => mode === 'songs' ? el('feedback').textContent || songNotice(index) : '',

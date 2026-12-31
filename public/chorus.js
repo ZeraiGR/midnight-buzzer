@@ -15,7 +15,7 @@ function error(message) {
 
 function stop() {
   clearTimeout(cutoff)
-  clearTimeout(countdown)
+  clearInterval(countdown)
   el('retry').hidden = true
   video.onplaying = video.ontimeupdate = video.onerror = video.onended = null
   silenceClip()
@@ -31,19 +31,25 @@ function release() {
 }
 
 function listen() {
-  if (state.phase !== 'question') stop()
+  stop()
   error('')
   const track = tracks[state.round - 1]
   if (!track) return error('Откройте шоу в профиле с записями.')
   const intro = state.phase === 'listening'
-  const voting = state.phase === 'question'
-  const boundary = track.reveal - .18
-  const start = intro ? track.start : voting ? boundary - state.remaining/1000 : track.reveal
-  const end = intro ? boundary - 10 : voting ? boundary : track.end
+  const start = intro ? track.start : track.reveal
+  const end = intro ? track.reveal - 10.18 : track.end
   const failed = () => {
     stop()
     error('Проверьте запись и нажмите «Включить звук» на общем экране.')
     el('retry').hidden = false
+  }
+  clip.hidden = false
+  el('board').hidden = true
+  const finish = () => {
+    stop()
+    if (intro) return client.send({type:'open'})
+    clip.hidden = true
+    scoreboard(state.players,'result')
   }
   video.onerror = failed
   if (!video.src) video.src = URL.createObjectURL(track.file)
@@ -52,14 +58,10 @@ function listen() {
     if (video.paused || video.seeking) return
     const left = end - video.currentTime
     if (left > 0) cutoff = setTimeout(checkTime, Math.max(15,left * 1000))
-    else {
-      stop()
-      if (intro) client.send({type:'open',choices:track.choices,correct:track.correct})
-      if (voting) client.send({type:'lock'})
-    }
+    else finish()
   }
-  if (intro) video.onended = failed
-  playClip(video,start,failed,voting)
+  video.onended = intro ? failed : finish
+  playClip(video,start,failed)
 }
 el('retry').onclick = listen
 
@@ -73,6 +75,35 @@ function button(id, label, fn, primary = false) {
   return b
 }
 
+export function chorusAnswer() {
+  const track = tracks[state.round - 1]
+  return track?.choices[track.correct] || ''
+}
+
+function scoreboard(players,phase) {
+  const board = el('board')
+  board.replaceChildren()
+  board.hidden = !['question','answering','result','final'].includes(phase)
+  if (board.hidden) return
+  const final = phase === 'final'
+  const medals = ['','🥇','🥈','🥉']
+  for (const p of players) {
+    const row = document.createElement('div')
+    const name = document.createElement('span')
+    const points = document.createElement('b')
+    name.textContent = p.name
+    points.textContent = p.score
+    row.append(name,points)
+    if (final) {
+      const award = document.createElement('strong')
+      award.textContent = p.award || medals[p.place] + ' ' + p.place + ' место'
+      row.prepend(award)
+      if (!p.award) row.style.setProperty('--delay',(3-p.place)*.8+'s')
+    }
+    board.append(row)
+  }
+}
+
 function render(next) {
   const changed = state?.phase !== next.phase || state.round !== next.round || !online
   if (changed) {
@@ -82,7 +113,7 @@ function render(next) {
   }
   online = true
   state = next
-  const {phase, players, round, score, total, buzzer, remaining} = state
+  const {phase, players, round, total, buzzer, remaining} = state
   const lobby = phase === 'lobby'
   const singer = players.find(p => p.id === buzzer)
   const title = el('title'), copy = el('copy')
@@ -90,49 +121,58 @@ function render(next) {
   actions.replaceChildren()
   el('names').textContent = ''
   el('invite').hidden = !lobby
-  el('tag').textContent = 'Песня ' + round + ' из ' + total + ' · Семейный счёт ' + score
+  el('tag').textContent = 'Песня ' + round + ' из ' + total
   panel.dataset.phase = phase
-  clip.hidden = !['listening','question','result'].includes(phase)
+  clip.hidden = !['listening','result'].includes(phase)
+  if (phase !== 'result') scoreboard(players,phase)
+  else if (!changed) clip.hidden = !el('board').hidden
   el('number').textContent = round + ' / ' + total
   presenter.set(lobby ? chorusIntro : null)
   if (lobby) {
     el('tag').textContent = 'Правила · Песен в игре ' + tracks.length
     title.textContent = 'А дальше хором!'
-    copy.textContent = chorusRules.join('\n').replace('Я знаю!', 'Я\u00a0знаю!')
+    copy.textContent = chorusRules.join('\n')
     el('qr').src = next.qr
     el('code').textContent = next.code
     el('names').textContent = players.length ? 'В хоре · ' + players.map(p => p.name).join(', ') : 'Ждём первого участника…'
     button('start','Начать игру',() => client.send({type:'start',total:tracks.length}),true).disabled = !players.length
   } else if (phase === 'listening') {
     title.textContent = 'Слушаем…'
-    copy.textContent = 'Готовьтесь выбрать продолжение.'
+    copy.textContent = 'Вспоминайте продолжение.'
     button('repeat','Сначала',listen)
   } else if (phase === 'question') {
-    title.textContent = 'Выбирайте на телефоне'
-    copy.textContent = 'Ответили ' + state.count + ' из ' + players.length + (singer ? ' · Споёт ' + singer.name : '')
+    title.textContent = 'Знаете продолжение?'
+    copy.textContent = 'Жмите на телефоне!'
     if (changed) {
-      // The video contains the countdown. Close even if playback stalls.
-      countdown = setTimeout(() => {
-        if (online && state.phase === 'question') client.send({type:'lock'})
-      },remaining + 50)
+      const deadline = Date.now() + remaining
+      const tick = () => {
+        const left = Math.max(0,deadline - Date.now())
+        el('names').textContent = Math.ceil(left/1000) + ' сек.'
+        if (!left) {
+          clearInterval(countdown)
+          if (online && state.phase === 'question') client.send({type:'lock'})
+        }
+      }
+      countdown = setInterval(tick,200)
+      tick()
     }
   } else if (phase === 'answering') {
     title.textContent = singer.name
-    copy.textContent = 'Ваша очередь! Спойте продолжение вслух.'
+    copy.textContent = 'Ваша очередь! Спойте или скажите продолжение.'
     button('hit','Засчитать +1',() => client.send({type:'judge',correct:true}),true)
-    button('miss','Не угадали',() => client.send({type:'judge',correct:false}))
+    button('miss','Не засчитать',() => client.send({type:'judge',correct:false}))
   } else if (phase === 'result') {
-    title.textContent = state.won ? 'Семье +1!' : 'А дальше хором!'
-    copy.textContent = 'Правильный ответ · ' + state.choices[state.correct]
+    title.textContent = state.won ? singer.name + ' +1!' : 'А дальше хором!'
+    copy.textContent = 'Правильный ответ · ' + chorusAnswer()
     button('repeat','Ещё раз',listen)
     button('next',round === total ? 'К итогам' : 'Следующая песня',send('next'),true)
   } else if (phase === 'final') {
-    el('tag').textContent = 'Семейный счёт'
-    title.textContent = score + ' из ' + total
+    el('tag').textContent = 'Итоги концерта'
+    title.textContent = 'Звёзды нашего хора'
     copy.textContent = 'Браво! Соседи уже просят на бис.'
     button('restart','Сыграть ещё',send('restart'),true)
   }
-  if (phase === 'question') button('lock','Завершить ответы',send('lock'))
+  if (phase === 'question') button('lock','Пропустить песню',send('lock'))
   if (changed) restChorus(resting)
   panel.dispatchEvent(new Event('chorus-state'))
 }
@@ -141,11 +181,12 @@ export function restChorus(enabled) {
   resting = enabled
   if (!state) return
   quietForChorus(!resting && ['listening','question','answering'].includes(state.phase))
-  if (!resting && ['listening','question','result'].includes(state.phase)) listen()
+  if (!resting && ['listening','result'].includes(state.phase)) listen()
 }
 
 export function openChorus() {
   panel.hidden = false
+  el('board').hidden = true
   resting = false
   online = false
   tracks = chorusTracks

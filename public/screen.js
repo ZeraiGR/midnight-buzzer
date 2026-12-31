@@ -110,6 +110,7 @@ function controls(show, musicHelp) {
   } else if (frame?.hidden && !$('chorus').hidden) {
     view.title = $('chorus-title').textContent
     view.subtitle = $('chorus-tag').textContent
+    if ($('chorus').dataset.phase === 'answering') view.answer = show.chorusAnswer()
     view.body = $('chorus-error').textContent || $('chorus-copy').textContent
     view.noVoice = voice.disabled
     for (const node of $('chorus').querySelectorAll('[data-cmd]:enabled')) {

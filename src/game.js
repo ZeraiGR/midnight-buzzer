@@ -26,27 +26,18 @@ function check(condition, message = 'Сейчас это действие нед
 }
 
 export function createChorus() {
-  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, score:0, votes:{}, buzzer:null }
-}
-
-function finishSong(game, sung = false) {
-  game.won = sung || Object.values(game.votes).includes(game.correct)
-  if (game.won) game.score++
-  game.phase = 'result'
+  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, buzzer:null }
 }
 
 function chorusTurn(game, actor, msg) {
-  if (msg.type === 'buzz' || msg.type === 'vote') {
-    check(game.players.some(player => player.id === actor))
-    check(game.phase === 'question' && Date.now() < game.until, 'Приём ответов завершён.')
-    check(!Object.hasOwn(game.votes,actor) && game.buzzer !== actor,'Ответ уже принят.')
-    if (msg.type === 'buzz') {
-      check(!game.buzzer,'Солист уже выбран. Выберите вариант.')
-      game.buzzer = actor
-    } else {
-      check(Number.isInteger(msg.choice) && msg.choice >= 0 && msg.choice < 4)
-      game.votes[actor] = msg.choice
-    }
+  if (msg.type === 'buzz') {
+    const player = game.players.find(p => p.id === actor)
+    check(player)
+    const now = Date.now()
+    check(game.phase === 'question' && now < game.until, 'Приём ответов завершён.')
+    game.buzzer = actor
+    game.phase = 'answering'
+    player.best = Math.min(player.best ?? 10000, 10000 - (game.until - now))
     return
   }
   check(actor === 'host', 'Доступно только ведущему.')
@@ -60,23 +51,20 @@ function chorusTurn(game, actor, msg) {
       return
     case 'open':
       check(game.phase === 'listening')
-      check(Array.isArray(msg.choices) && msg.choices.length === 4 &&
-        msg.choices.every(c => typeof c === 'string' && c.trim() && c.length <= 60))
-      check([0,1,2,3].includes(msg.correct))
-      game.votes = {}
-      game.choices = msg.choices
-      game.correct = msg.correct
       game.phase = 'question'
       game.until = Date.now() + 10000
       return
     case 'lock':
       check(game.phase === 'question')
-      if (game.buzzer) game.phase = 'answering'
-      else finishSong(game)
+      game.won = false
+      game.phase = 'result'
       return
     case 'judge':
       check(game.phase === 'answering' && typeof msg.correct === 'boolean')
-      return finishSong(game,msg.correct)
+      game.won = msg.correct
+      if (msg.correct) game.players.find(p => p.id === game.buzzer).score++
+      game.phase = 'result'
+      return
     case 'next':
       check(game.phase === 'result')
       if (game.round === game.total) game.phase = 'final'
@@ -85,16 +73,14 @@ function chorusTurn(game, actor, msg) {
         game.phase = 'listening'
       }
       game.buzzer = null
-      game.votes = {}
-      delete game.choices
-      delete game.correct
+      delete game.won
       return
     case 'finish':
       game.phase = 'final'
       return
     case 'restart':
       check(game.phase === 'final')
-      Object.assign(game,createChorus(),{players:game.players})
+      Object.assign(game,createChorus(),{players:game.players.map(({id,name}) => ({id,name,score:0}))})
       return
     default: throw new Error('Неизвестная команда.')
   }
@@ -185,16 +171,22 @@ export function apply(game, actor, msg) {
 
 export function view(game, actor) {
   if (game.mode === 'chorus') {
-    const {mode,phase,players,score,buzzer,total,round,until,choices,votes,correct,won} = game
-    const state = {mode,phase,players:players.map(({id,name}) => ({id,name})),score,buzzer,total,round,
-      remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
-    if (['question','answering','result'].includes(phase)) {
-      state.choices = choices
-      state.vote = votes?.[actor]
-      state.count = Object.keys(votes || {}).length
+    const {mode,phase,players,buzzer,total,round,until,won} = game
+    const ranked = players.map(({id,name,score,best}) => ({id,name,score,best})).sort((a,b) => b.score-a.score)
+    const scores = [...new Set(ranked.map(p => p.score))]
+    for (const p of ranked) p.place = p.score ? scores.indexOf(p.score) + 1 : null
+    if (phase === 'final') {
+      const extras = ranked.filter(p => !p.place || p.place > 3)
+        .sort((a,b) => (a.best ?? 10001) - (b.best ?? 10001))
+      const awards = ['Маэстро караоке','Голос кухни','Повелитель припевов','Дирижёр застолья',
+        'Золотой бэк-вокал','Звезда соседнего балкона','Барон «Ещё одну!»','Министр дискотек',
+        'Легенда танцпола','Любимчик домофона','Гроза микрофонов','Хранитель ритма']
+      for (const [i,p] of extras.entries()) {
+        p.award = i === 0 && p.best != null ? 'Палец быстрее мысли' : awards[i]
+      }
     }
-    if (phase === 'result') Object.assign(state,{correct,won})
-    return state
+    return {mode,phase,players:ranked,buzzer,total,round,won,
+      remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
   }
   const { phase, players, buzzer, blocked, reaction, round = 1 } = game
   const board = currentBoard(game).map(({ id, category, points, used }) => ({ id, category, points, used }))

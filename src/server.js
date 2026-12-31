@@ -115,10 +115,12 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
         room.keys[actor] = randomUUID()
       } else {
         if (opening || msg.type === 'join' || room.keys[actor] !== ws.token) throw Error('Сначала войдите в игру.')
-        if (msg.revision !== room.revision) throw Error('Ход уже изменился.')
+        if (msg.revision !== room.revision) {
+          if (room.game.mode === 'chorus' && ['buzz','lock'].includes(msg.type)) return sendState(ws,room)
+          throw Error('Ход уже изменился.')
+        }
         apply(room.game, actor, msg)
-        // Independent votes share the open question revision until the host closes it.
-        if (room.game.mode !== 'chorus' || !['vote','buzz'].includes(msg.type)) room.revision++
+        room.revision++
       }
     }
     save.run(code, Date.now(), JSON.stringify(room))

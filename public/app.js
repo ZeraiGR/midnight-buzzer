@@ -59,7 +59,7 @@ function home(join) {
         <h1>${chorus ? 'А дальше хором' : 'Мандарин'}<span>!</span></h1>
         ${join ? `
           <form>
-            <label>Код игры<input required name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="5 цифр" value="${/^\d{5}$/.test(room) ? room : ''}"></label>
+            <label ${chorus && /^\d{5}$/.test(room) ? 'hidden' : ''}>Код игры<input required name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="5 цифр" value="${/^\d{5}$/.test(room) ? room : ''}"></label>
             <label>Ваше имя<input required name="name" maxlength="20" placeholder="Или название команды" autocomplete="nickname"></label>
             <button type="submit" class="primary">Войти в игру</button>
             <button type="button" class="text" data-action="home">Назад</button>
@@ -169,53 +169,38 @@ function final(players, host) {
 }
 
 let buzzTimer
-function renderChorus({phase, players, me, buzzer, round, total, score, remaining, choices, vote, correct, won}) {
+function renderChorus({phase, players, me, buzzer, round, total, remaining, won}) {
   clearTimeout(buzzTimer)
   slide(chorusIntro)
   const singer = players.find(p => p.id === buzzer)
+  const player = players.find(p => p.id === me)
   const self = buzzer === me
-  const canAnswer = phase === 'question' && remaining > 0 && !self && vote === undefined
-  let title, text
-  if (phase === 'lobby') {
-    title = 'Вы в хоре!'
-    text = 'Когда в видео появятся варианты, выберите один или нажмите «Я знаю!», чтобы спеть.'
-  } else if (phase === 'listening') {
-    title = 'Слушайте песню…'
-    text = 'Скоро здесь появятся четыре варианта.'
-  } else if (phase === 'question') {
-    title = self ? 'Вы поёте!' : vote !== undefined ? 'Ответ принят!' : 'Что дальше?'
-    text = self ? 'После отсчёта спойте продолжение вслух.' : vote !== undefined ? 'Ждём остальных.' : 'Выберите один вариант.'
-  } else if (phase === 'answering') {
-    title = self ? 'Ваша очередь!' : 'Поёт ' + singer.name
-    text = self ? 'Спойте продолжение вслух.' : 'Слушаем! Пока не подсказывайте.'
-  } else if (phase === 'result') {
-    title = won ? 'Семье +1!' : 'А дальше хором!'
-    text = 'Правильный ответ · ' + choices[correct]
-  } else {
-    title = 'Семейный счёт'
-    text = score + ' из ' + total
-  }
+  const ready = phase === 'question' && remaining > 0
+  const final = phase === 'final'
+  const [title,text] = {
+    lobby:['Вы в хоре!', 'Увидите кнопку «ЖМИ!» — нажимайте, если знаете продолжение.'],
+    listening:['Слушайте песню…','Скоро появится кнопка.'],
+    question:['Знаете продолжение?', 'Первый отвечает вслух.'],
+    answering:[self ? 'Ваша очередь!' : 'Отвечает ' + singer?.name, self ? 'Спойте или скажите продолжение.' : 'Тихо, идёт запись альбома!'],
+    result:[won ? (self ? 'Вам +1!' : singer?.name + ' +1') : 'Поём вместе!', 'Слушаем продолжение.'],
+    final:[player.place && player.place <= 3 ? player.place + ' место!' : player.award, 'Итоги концерта']
+  }[phase]
   main.className = 'player'
   main.innerHTML = `
     <section class="stage" data-phase="${phase}">
-      ${phase === 'lobby' || phase === 'final' ? '' : '<div class="eyebrow">Песня ' + round + ' из ' + total + ' · Счёт ' + score + '</div>'}
+      ${phase === 'lobby' || final ? '' : '<div class="eyebrow">Песня ' + round + ' из ' + total + ' · Ваш счёт ' + player.score + '</div>'}
       <h1>${esc(title)}</h1>
+      ${ready ? '<button data-action="buzz" class="buzz">ЖМИ!</button>' : ''}
       <p>${esc(text)}</p>
-      ${choices && phase !== 'answering' ? '<div class="song-choices">' + choices.map((choice,i) =>
-        `<button data-action="vote" data-choice="${i}" ${canAnswer ? '' : 'disabled'}
-          class="${i === correct ? 'correct' : i === vote ? 'chosen' : ''}">
-          <b>${'ABCD'[i]}</b>${esc(choice)}</button>`).join('') + '</div>' : ''}
-      ${canAnswer && !singer ? '<button data-action="buzz" class="sing">Я знаю! Спою вслух</button>' : ''}
+      ${final || phase === 'result' ? ranking(players,me) : ''}
     </section>`
-  if (canAnswer) buzzTimer = setTimeout(() => {
-    for (const button of main.querySelectorAll('button')) button.disabled = true
+  if (ready) buzzTimer = setTimeout(() => {
+    const button = main.querySelector('.buzz')
+    if (button) button.disabled = true
   },remaining)
 }
 
 function render(next) {
-  // A different guest's vote must not replace the button under this guest's finger.
-  if (next.mode === 'chorus' && next.phase === 'question' && state?.phase === 'question' &&
-      next.revision === state.revision && next.vote === state.vote && next.buzzer === state.buzzer) return
   state = next
   const host = state.role === 'host'
   const {phase, me} = state
@@ -251,7 +236,7 @@ function confirm(action) {
   const end = action === 'finish'
   $('#confirm h2').textContent = end ? 'Подвести итоги?' : 'Выйти из игры?'
   $('#confirm p').textContent = end ? 'Оставшиеся вопросы сгорят.' : state.role === 'host'
-    ? 'Вы потеряете управление этой игрой.' : isChorus() ? 'Семейный счёт сохранится.' : 'Вы потеряете доступ к своему счёту.'
+    ? 'Вы потеряете управление этой игрой.' : isChorus() ? 'Ваши очки останутся на табло.' : 'Вы потеряете доступ к своему счёту.'
   const ok = $('#confirm .primary')
   ok.textContent = end ? 'К итогам' : 'Выйти'
   ok.dataset.action = 'confirm-' + action
@@ -292,7 +277,6 @@ document.addEventListener('click', event => {
     case 'finish': return confirm(action)
     case 'confirm-leave': return client.leave()
     case 'confirm-finish': return client.send({ type: 'finish' })
-    case 'vote': return client.send({type:'vote',choice:Number(button.dataset.choice)})
     case 'pick': return client.send({ type: 'pick', id: button.dataset.id })
     case 'hit':
     case 'miss': return client.send({ type: 'judge', correct: action === 'hit' })
