@@ -12,6 +12,9 @@ function render(view) {
   document.querySelector('main').hidden = false
   for (const id of ['title','subtitle','body']) el(id).textContent = view[id] || ''
   el('answer').textContent = view.answer ? 'Только вам · ' + view.answer : ''
+  const resting = view.actions.some(item => item.id === 'wake')
+  document.querySelector('footer').hidden = resting
+  el('editor').hidden = resting
   el('speak').textContent = view.speaking ? '■ Остановить' : '▶ Ведущий'
   el('speak').setAttribute('aria-pressed',String(view.speaking))
   el('home').hidden = !view.actions.some(item => item.id === 'menu')

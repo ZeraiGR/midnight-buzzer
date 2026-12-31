@@ -1,5 +1,5 @@
 import { generations, mainWords, songs } from './rounds.js'
-import { enterContest, leaveRound, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
+import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine } from './lines.js'
 import { setupRemote } from './screen.js'
 
@@ -11,10 +11,37 @@ const results = document.querySelector('section')
 const scores = results.querySelector('ol')
 presenter.set(partyLine('menu'))
 
+const rest = document.getElementById('rest')
+function setRest(enabled) {
+  if (enabled) {
+    document.getElementById('player').close()
+    presenter.stop()
+    silenceClip()
+  }
+  rest.hidden = !enabled
+  document.body.classList.toggle('resting', enabled)
+  if (enabled) {
+    tick()
+    rest.focus({preventScroll:true})
+  }
+}
+rest.onclick = () => setRest(false)
+window.addEventListener('keydown', e => {
+  if (!rest.hidden && e.key === 'Escape') setRest(false)
+})
+
 function tick() {
   const now = new Date()
   const seconds = Math.ceil((new Date(now.getFullYear()+1, 0, 1) - now)/1000)
   const clock = [Math.floor(seconds/3600)%24, Math.floor(seconds/60)%60, seconds%60]
+  if (!rest.hidden) {
+    const date = now.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
+    document.getElementById('rest-date').textContent = '✦  ' + date + '  ✦'
+    document.getElementById('rest-clock').textContent = now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
+    document.getElementById('rest-count').textContent = now.getMonth() === 11 && now.getDate() === 31
+      ? 'До Нового года  ·  ' + clock.map(n => String(n).padStart(2,'0')).join(':')
+      : 'С Новым годом!'
+  }
   document.querySelector('time').textContent = 'До Нового года ' + Math.floor(seconds/86400) +
     ' дн. ' + clock.map(n => String(n).padStart(2,'0')).join(':')
 }
@@ -53,11 +80,12 @@ const stage = document.querySelector('article')
 const rules = {
   generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 7 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
   secret: ['Чей это секрет?', 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу. Например, «Я тайно репетирую интервью в душе».', 'Начать расследование'],
-  songs: ['Угадай песню по описанию', 'Ведущий читает описание. Угадайте название, откройте ответ и спойте вместе! Если записи добавлены в «Музыке», после ответа заиграет отрывок.', 'Поехали!']
+  songs: ['Угадай песню по описанию', 'Угадайте песню по описанию ведущего. Когда все назовут свои версии, нажмите «Показать ответ». У вас будет 30 секунд, чтобы спеть вместе!', 'Поехали!']
 }
 let mode, index
 setupRemote(el('pair-start'), {
   controlMusic,
+  setRest,
   setVideoEditor,
   notice: () => mode === 'songs' ? el('feedback').textContent || songNotice(index) : '',
   available: () => !stage.hidden && index >= 0,

@@ -48,3 +48,5 @@ form { display:flex; gap:8px }
 #editor { margin-top:12px; width:100%; font-size:.94rem }
 #editor[aria-pressed=true] { background:#ffd16b; color:#34230b }
 .download { display:block; margin-top:1.2em; color:#ffda8f; text-align:center; font-size:.92em }
+#actions [data-id=sleep] { color:#d5ecff; background:#15395a; border-color:#84b1dd66 }
+#actions [data-id=sleep]::before { content:'☾'; margin-right:.45em }

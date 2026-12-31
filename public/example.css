@@ -142,6 +142,25 @@ article { display:flex; flex-direction:column; justify-content:center; align-ite
 .remote-online .meme-actions:has(.choose-meme[hidden]) { display:none }
 #feedback:empty { display:none }
 #feedback { font-size:.8em }
+article:has(#song-video:not([hidden])) {
+  padding-block:1.5vh;
+  gap:1.3vh;
+}
+article:has(#song-video:not([hidden])) :is(#title,#text,#tag) { display:none }
+#song-video { width:100% }
+#song-video video {
+  display:block;
+  width:100%;
+  height:52svh;
+  object-fit:contain;
+  opacity:0;
+  transition:opacity .18s ease-out;
+}
+#song-video video.visible { opacity:1 }
+#song-replay { margin-top:1.3vh; padding:.4em 1em; background:#132b4e; font-size:.8em }
+.remote-online #song-replay { display:none }
+.remote-online #song-video video { height:67svh }
+
 body.has-meme article { padding:1vh var(--frame-space) 2vh; gap:.4em; background:#04203c52 }
 body.has-meme #title { font-size:clamp(1.2rem,2.5vw,2.8rem) }
 body.has-meme #tag { font-size:.78em }
@@ -198,4 +217,24 @@ body.has-meme .actions button { padding:.48em 1em }
 }
 @media (prefers-reduced-motion:reduce) {
   button { transition:none }
+}
+body.resting { overflow:hidden; --sky:#093347; --aurora:#1bb794 }
+body.resting > :is(header,main,article,.portrait-frame,iframe,#speech-feedback) { visibility:hidden }
+body.resting .winter { display:block; position:fixed; min-height:0 }
+body.resting .spruce { display:block; width:min(30vw,47vh); left:0; bottom:0 }
+body.resting .sleigh { display:block; left:auto; right:3vw; width:min(22vw,34vh) }
+#rest {
+  position:fixed; inset:0; z-index:6; width:100%; height:100%; padding:0 0 11vh;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1.6vh; border:0; border-radius:0; background:transparent; color:#fff1ce;
+  box-shadow:none; text-shadow:0 .2em .6em #042436; cursor:default; outline:none;
+  font-variant-numeric:tabular-nums;
+}
+#rest-date { color:#ffda69; font-size:clamp(1rem,2.1vw,4vh); text-transform:uppercase; letter-spacing:.18em }
+#rest-clock { font:800 min(13vw,22vh)/1.15 Unbounded,sans-serif; text-shadow:0 .035em #d9a85d,0 .08em #042436 }
+#rest-count { font:500 clamp(1rem,2vw,3.8vh) Rubik,sans-serif; color:#c2f8f2 }
+@media (max-aspect-ratio:1/1) {
+  body.resting .spruce { width:42vw }
+  body.resting .sleigh { width:35vw }
+  #rest-clock { font-size:22vw }
 }

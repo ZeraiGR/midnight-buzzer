@@ -57,6 +57,12 @@ function controls(show, musicHelp) {
       action(id, label || node.textContent.trim(), () => node.click(), kind)
     }
   }
+  const resting = frame && !$('rest').hidden
+  if (resting) {
+    view.title = 'Спящий режим'
+    view.subtitle = 'Перерыв'
+    action('wake','Вернуться к шоу',() => show.setRest(false),'main')
+  }
   if (frame) {
     const hasMusic = !document.querySelector('#player .player-controls').hidden
     const yandex = $('player').classList.contains('yandex')
@@ -84,8 +90,9 @@ function controls(show, musicHelp) {
       })
     }
     if ($('player').open) button($('close-player'), 'close-player', 'Закрыть настройки')
-    if (document.body.dataset.scene !== 'menu') button($('back'), 'menu', 'К конкурсам', 'quiet')
+    if (!resting && document.body.dataset.scene !== 'menu') button($('back'), 'menu', 'К конкурсам', 'quiet')
   }
+  if (resting) return {view,handlers}
   const voice = $(frame ? 'presenter' : 'voice')
   view.editor = !voice.hidden
   handlers.set('editor', () => setEditor(show, !view.editor))
@@ -109,6 +116,7 @@ function controls(show, musicHelp) {
     action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
     if (!$('bonus').hidden) action('bonus',$('bonus').textContent,() => $('bonus').click())
     if (!$('meme').hidden && !$('meme-replay').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
+    if (!$('song-video').hidden) action('repeat','Повторить клип',() => $('song-replay').click())
     if (show.available()) action('previous','Назад',show.run,'quiet')
   } else {
     const doc = frame ? frame.contentDocument : document
@@ -164,6 +172,7 @@ function controls(show, musicHelp) {
       sessionStorage.setItem('mandarin:hide-portrait', String(hide))
     },'quiet')
   }
+  if (frame) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
   return {view,handlers}
 }
 

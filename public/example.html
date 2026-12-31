@@ -20,6 +20,11 @@
     <img class="sleigh" src="./sleigh.svg" alt="">
     <canvas id="snow"></canvas>
   </div>
+  <button id="rest" hidden aria-label="Вернуться к шоу">
+    <span id="rest-date"></span>
+    <strong id="rest-clock"></strong>
+    <span id="rest-count"></span>
+  </button>
   <a class="portrait-frame" href="./credits.html" target="_blank" rel="noopener" aria-label="Владимир Путин. Авторы и лицензии">
     <img id="portrait" src="./portrait.png" alt="Владимир Путин">
   </a>
@@ -64,6 +69,10 @@
     <h1 id="title"></h1>
     <p id="text"></p>
     <p id="solution" hidden></p>
+    <div id="song-video" hidden>
+      <video playsinline disablepictureinpicture aria-label="Музыкальный ответ"></video>
+      <button id="song-replay">Ещё раз</button>
+    </div>
     <div id="meme" hidden></div>
     <p id="feedback" role="status"></p>
     <div class="actions">

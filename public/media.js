@@ -276,6 +276,7 @@ async function savePlaylist() {
   }
 }
 
+const videos = new Map(await playlistStorage(null, 'song-videos').catch(() => []))
 let libraryChanged = false
 playlistStorage().then(songs => {
   if (libraryChanged || !songs?.length) return
@@ -378,7 +379,7 @@ export function playClip(source, start, failed) {
     source.play().then(() => {
       if (active === source) {
         fade(level, 1, 0.18)
-        if (source === video) video.classList.add('visible')
+        if (source instanceof HTMLVideoElement) source.classList.add('visible')
       }
     }).catch(() => {
       if (active !== source) return
@@ -445,6 +446,13 @@ export function leaveRound() {
   video.onerror = video.onloadeddata = null
   silenceClip()
   clearTimeout(endTimer)
+  if (!el('song-video').hidden) {
+    el('song-video').hidden = true
+    songVideo.classList.remove('visible')
+    songVideo.onerror = null
+    songVideo.removeAttribute('src')
+    songVideo.load()
+  }
   if (clipUrl) {
     URL.revokeObjectURL(clipUrl)
     clipUrl = null
@@ -474,6 +482,10 @@ el('meme-reset').onclick = () => {
 
 // Separate local recordings take priority over matches in the background playlist.
 const clip = el('song-clip')
+const songVideo = el('song-video').querySelector('video')
+function songFile(i) {
+  return videos.get(songs[i].solution)
+}
 const normal = name => ' ' + name.normalize('NFC').toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g, ' ').trim() + ' '
 let answers = [], changed = false, clipUrl, endTimer
 function recording(i) {
@@ -484,21 +496,26 @@ function recording(i) {
 
 export function songNotice(i) {
   if (i < 0) return 'Записей для конкурса · ' + el('ready-count').textContent
-  return recording(i) ? '' : 'Для этой песни нет файла. На общем экране откройте «Музыка» → «Угадай песню» и выберите запись.'
+  return songFile(i) || recording(i) ? '' : 'Для этой песни нет файла. На общем экране откройте «Музыка» → «Угадай песню» и выберите запись.'
 }
 
 function listAnswers() {
   let count = 0
   el('answers').replaceChildren(...songs.map(({solution, start}, i) => {
-    const file = recording(i)
+    const movie = songFile(i)
+    const file = movie || recording(i)
     const row = document.createElement('label')
     row.className = 'choose-music'
     row.textContent = solution
     const status = document.createElement('small')
-    status.textContent = file ? file.name : 'Выбрать запись'
+    status.textContent = movie ? 'Видео · 30 секунд' : file ? file.name : 'Выбрать запись'
     if (file) {
       count++
       status.className = 'ready'
+    }
+    if (movie) {
+      row.append(status)
+      return row
     }
     const input = document.createElement('input')
     input.type = 'file'
@@ -549,7 +566,28 @@ playlistStorage(undefined, 'answers').then(saved => {
   if (!changed && saved) { answers = saved; listAnswers() }
 }).catch(() => {})
 
+function replaySong() {
+  songVideo.classList.remove('visible')
+  el('feedback').textContent = ''
+  const fail = () => {
+    el('feedback').textContent = 'Не удалось включить клип. Нажмите «Ещё раз».'
+  }
+  songVideo.onerror = () => {
+    if (active === songVideo) { finishClip(songVideo); fail() }
+  }
+  playClip(songVideo, 0, fail)
+}
+el('song-replay').onclick = replaySong
+
 export function playAnswer(i) {
+  const movie = songFile(i)
+  if (movie) {
+    // The local video is already cut to the requested 30 seconds.
+    el('song-video').hidden = false
+    songVideo.src = clipUrl = URL.createObjectURL(movie)
+    replaySong()
+    return
+  }
   const file = recording(i)
   if (!file) return
   const start = songs[i].start

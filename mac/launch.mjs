@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { connectMixer } from './mixer.mjs'
 import { connectFullscreen } from './fullscreen.mjs'
-import { importHints } from './import-hints.mjs'
+import { importHints, importSongVideos } from './import-hints.mjs'
 
 const [site, playlist, directory] = process.argv.slice(2)
 const showURL = new URL('/example.html',site)
@@ -26,6 +26,10 @@ try {
   if (process.env.MANDARIN_HINTS) {
     const { generations } = await import('../public/rounds.js')
     await importHints(show,showURL,process.env.MANDARIN_HINTS,generations.map(([word]) => word))
+  }
+  if (process.env.MANDARIN_SONGS) {
+    const { songs } = await import('../public/rounds.js')
+    await importSongVideos(show,showURL,process.env.MANDARIN_SONGS,songs)
   }
   await connectFullscreen(context, site)
   const music = musicURL ? await context.newPage() : null
