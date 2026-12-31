@@ -153,6 +153,7 @@ article:has(#secret-examples:not([hidden])) :is(#tag,#text) { display:none }
 #secret-examples li::before { content:'✦'; color:#ffcb60; font-size:.83em }
 #secret-examples li + li { margin-top:.48em }
 .actions { display:flex; align-items:center; justify-content:center; gap:.9em; flex-wrap:wrap; max-width:100% }
+.remote-online #pair-start,
 .remote-online .actions,
 .remote-online #meme-replay,
 .remote-online .meme-actions:has(.choose-meme[hidden]) { display:none }
