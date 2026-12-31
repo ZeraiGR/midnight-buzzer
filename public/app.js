@@ -48,7 +48,7 @@ function isChorus() {
   return state ? state.mode === 'chorus' : chorusInvite && !!$('form')
 }
 
-function home(join) {
+function home(join, invited = false) {
   const chorus = join && chorusInvite
   slide(chorus ? chorusIntro : quizLine(null, join))
   main.className = 'home'
@@ -59,7 +59,7 @@ function home(join) {
         <h1>${chorus ? 'А дальше хором' : 'Мандарин'}<span>!</span></h1>
         ${join ? `
           <form>
-            <label ${chorus && /^\d{5}$/.test(room) ? 'hidden' : ''}>Код игры<input required name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="5 цифр" value="${/^\d{5}$/.test(room) ? room : ''}"></label>
+            ${invited ? '' : '<label>Код игры<input required name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="5 цифр"></label>'}
             <label>Ваше имя<input required name="name" maxlength="20" placeholder="Или название команды" autocomplete="nickname"></label>
             <button type="submit" class="primary">Войти в игру</button>
             <button type="button" class="text" data-action="home">Назад</button>
@@ -72,7 +72,7 @@ function home(join) {
       </section>
       ${mascot}
     </div>`
-  if (join && !room) $('input').focus()
+  if (join && !invited) $('input').focus()
 }
 
 function ranking(players, me) {
@@ -243,7 +243,7 @@ function confirm(action) {
   $('#confirm').showModal()
 }
 
-home(Boolean(room))
+home(Boolean(room), /^\d{5}$/.test(room))
 const client = connect(render, error, online => { $('#status').hidden = online })
 window.addEventListener('message', ({source, origin, data}) => {
   if (window === parent || source !== parent || data?.type !== 'mandarin.requestMenu' || data.version !== 1) return
@@ -258,7 +258,7 @@ window.addEventListener('message', ({source, origin, data}) => {
 document.addEventListener('submit', event => {
   event.preventDefault()
   const form = new FormData(event.target)
-  client.send({ type: 'join', code: form.get('code'), name: form.get('name').trim() })
+  client.send({ type: 'join', code: form.get('code') ?? room, name: form.get('name').trim() })
 })
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')

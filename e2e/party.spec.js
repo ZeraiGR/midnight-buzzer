@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
 
+test('Manual room entry remains available after leaving a QR invitation', async ({page}) => {
+  await page.goto('/?room=12345&mode=chorus')
+  await page.getByRole('button',{name:'Назад'}).click()
+  await page.getByRole('button',{name:'Войти по коду'}).click()
+  await expect(page.getByLabel('Код игры')).toBeEditable()
+  await expect(page.getByLabel('Код игры')).toHaveValue('')
+})
+
 test('Host in a party site, two phones, reconnect, second chance and final scores', async ({ page, browser }) => {
   // Only the future site's shell is a fixture. The frame, QR and sockets use the real app.
   await page.route('/party', route => route.fulfill({
@@ -28,7 +36,8 @@ test('Host in a party site, two phones, reconnect, second chance and final score
   async function join(name) {
     const phone = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true })
     await phone.goto('/?room=' + code)
-    await expect(phone.getByLabel('Код игры')).toHaveValue(code)
+    await expect(phone.locator('form input')).toHaveCount(1)
+    await expect(phone.getByLabel('Код игры')).toHaveCount(0)
     await phone.getByLabel('Ваше имя').fill(name)
     await phone.getByRole('button', { name: 'Войти в игру' }).tap()
     await expect(host.getByRole('listitem').filter({ hasText: name })).toBeVisible()
