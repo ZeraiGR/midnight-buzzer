@@ -26,22 +26,27 @@ function check(condition, message = 'Сейчас это действие нед
 }
 
 export function createChorus() {
-  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, score:0, blocked:[], buzzer:null }
+  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, score:0, votes:{}, buzzer:null }
 }
 
-function openBuzz(game) {
-  game.phase = 'question'
-  game.until = Date.now() + 10000
-  game.buzzer = null
+function finishSong(game, sung = false) {
+  game.won = sung || Object.values(game.votes).includes(game.correct)
+  if (game.won) game.score++
+  game.phase = 'result'
 }
 
 function chorusTurn(game, actor, msg) {
-  if (msg.type === 'buzz') {
+  if (msg.type === 'buzz' || msg.type === 'vote') {
     check(game.players.some(player => player.id === actor))
-    check(game.phase === 'question' && Date.now() < game.until, 'Кнопка уже закрыта.')
-    check(!game.blocked.includes(actor), 'Дайте другим спеть.')
-    game.buzzer = actor
-    game.phase = 'answering'
+    check(game.phase === 'question' && Date.now() < game.until, 'Приём ответов завершён.')
+    check(!Object.hasOwn(game.votes,actor) && game.buzzer !== actor,'Ответ уже принят.')
+    if (msg.type === 'buzz') {
+      check(!game.buzzer,'Солист уже выбран. Выберите вариант.')
+      game.buzzer = actor
+    } else {
+      check(Number.isInteger(msg.choice) && msg.choice >= 0 && msg.choice < 4)
+      game.votes[actor] = msg.choice
+    }
     return
   }
   check(actor === 'host', 'Доступно только ведущему.')
@@ -55,31 +60,34 @@ function chorusTurn(game, actor, msg) {
       return
     case 'open':
       check(game.phase === 'listening')
-      return openBuzz(game)
+      check(Array.isArray(msg.choices) && msg.choices.length === 4 &&
+        msg.choices.every(c => typeof c === 'string' && c.trim() && c.length <= 60))
+      check([0,1,2,3].includes(msg.correct))
+      game.votes = {}
+      game.choices = msg.choices
+      game.correct = msg.correct
+      game.phase = 'question'
+      game.until = Date.now() + 10000
+      return
+    case 'lock':
+      check(game.phase === 'question')
+      if (game.buzzer) game.phase = 'answering'
+      else finishSong(game)
+      return
     case 'judge':
       check(game.phase === 'answering' && typeof msg.correct === 'boolean')
-      if (msg.correct) game.score++
-      else {
-        game.blocked.push(game.buzzer)
-        game.buzzer = null
-        if (game.blocked.length < game.players.length) return openBuzz(game)
-      }
-      game.phase = 'result'
-      return
-    case 'reveal':
-      check(['question','listening','answering'].includes(game.phase))
-      game.buzzer = null
-      game.phase = 'result'
-      return
+      return finishSong(game,msg.correct)
     case 'next':
       check(game.phase === 'result')
       if (game.round === game.total) game.phase = 'final'
       else {
         game.round++
         game.phase = 'listening'
-        game.buzzer = null
-        game.blocked = []
       }
+      game.buzzer = null
+      game.votes = {}
+      delete game.choices
+      delete game.correct
       return
     case 'finish':
       game.phase = 'final'
@@ -177,9 +185,16 @@ export function apply(game, actor, msg) {
 
 export function view(game, actor) {
   if (game.mode === 'chorus') {
-    const {mode,phase,players,score,buzzer,total,round,blocked,until} = game
-    return {mode,phase,players:players.map(({id,name}) => ({id,name})),score,buzzer,total,round,
-      blocked:blocked.includes(actor), remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
+    const {mode,phase,players,score,buzzer,total,round,until,choices,votes,correct,won} = game
+    const state = {mode,phase,players:players.map(({id,name}) => ({id,name})),score,buzzer,total,round,
+      remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
+    if (['question','answering','result'].includes(phase)) {
+      state.choices = choices
+      state.vote = votes?.[actor]
+      state.count = Object.keys(votes || {}).length
+    }
+    if (phase === 'result') Object.assign(state,{correct,won})
+    return state
   }
   const { phase, players, buzzer, blocked, reaction, round = 1 } = game
   const board = currentBoard(game).map(({ id, category, points, used }) => ({ id, category, points, used }))

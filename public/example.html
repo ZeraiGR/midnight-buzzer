@@ -68,8 +68,8 @@
       <button data-game="generations"><span aria-hidden="true">01</span>Битва поколений</button>
       <button data-game="secret"><span aria-hidden="true">02</span>Чей это секрет?</button>
       <button data-game="songs"><span aria-hidden="true">03</span>Угадай песню по описанию</button>
-      <button data-game="mandarin"><span aria-hidden="true">04</span>Мандарин!<img src="./mandarin.svg" alt=""></button>
-      <button data-game="chorus"><span aria-hidden="true">05</span>А дальше хором!</button>
+      <button data-game="chorus"><span aria-hidden="true">04</span>А дальше хором!</button>
+      <button data-game="mandarin"><span aria-hidden="true">05</span>Мандарин!<img src="./mandarin.svg" alt=""></button>
     </nav>
     <section hidden><h2>Итоги игры</h2><ol></ol></section>
   </main>
@@ -79,7 +79,6 @@
         <div id="chorus-tag"></div>
         <h1 id="chorus-title"></h1>
         <div id="chorus-copy"></div>
-        <div id="chorus-clock" hidden></div>
         <div id="chorus-names"></div>
       </div>
       <div id="chorus-invite" hidden>
@@ -90,7 +89,10 @@
     <div id="chorus-error" role="status"></div>
     <button id="chorus-retry" hidden>Включить звук</button>
     <div class="actions"></div>
-    <audio id="chorus-audio"></audio>
+    <div id="chorus-clip" hidden>
+      <video id="chorus-video" playsinline disablepictureinpicture></video>
+      <strong id="chorus-number"></strong>
+    </div>
   </div>
   <article hidden>
     <p id="tag"></p>

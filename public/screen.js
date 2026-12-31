@@ -103,7 +103,7 @@ function controls(show, musicHelp) {
   if (!voice.disabled) handlers.set('voice', () => voice.click())
 
   if (frame?.hidden && !document.querySelector('main').hidden) {
-    const labels = ['Битва поколений','Чей это секрет?','Угадай песню','Мандарин!','А дальше хором!']
+    const labels = ['Битва поколений','Чей это секрет?','Угадай песню','А дальше хором!','Мандарин!']
     document.querySelectorAll('main [data-game]').forEach((el,i) => {
       button(el,el.dataset.game,labels[i],'contest')
     })
@@ -180,7 +180,7 @@ function controls(show, musicHelp) {
     },'quiet')
   }
   portraitControls(action)
-  if (frame && $('chorus-clock').hidden) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
+  if (frame && $('chorus').dataset.phase !== 'question') action('sleep','Спящий режим',() => show.setRest(true),'quiet')
   return {view,handlers}
 }
 

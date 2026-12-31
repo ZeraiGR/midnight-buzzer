@@ -297,16 +297,45 @@ body[data-scene=chorus] { --sky:#302855; --aurora:#a43767 }
 #chorus-error:empty { display:none }
 #chorus-invite { text-align:center; font-size:1.8em; letter-spacing:.12em; color:#ffda69 }
 #chorus-qr { display:block; width:min(21vw,36vh); border-radius:.4em; margin-bottom:.3em }
-#chorus-clock {
-  margin:.3em auto 0;
-  width:1.95em;
-  line-height:1.85;
-  border:.05em solid #ffda69;
-  border-radius:50%;
-  font-size:min(17vw,14vh);
-  font-weight:800;
+#chorus:has(#chorus-clip:not([hidden])) { padding:1.5vh var(--frame-space) 2vh; gap:1.4vh }
+#chorus:has(#chorus-clip:not([hidden])) #chorus-stage > div:first-child {
+  display:flex;
+  align-items:center;
+  gap:1em;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+#chorus:has(#chorus-clip:not([hidden])) :is(#chorus-title,#chorus-copy) { margin:0; font-size:1.1em }
+#chorus:has(#chorus-clip:not([hidden])) #chorus-copy { display:none }
+#chorus-clip {
+  order:1;
+  width:min(100%,108vh);
+  position:relative;
+  border-radius:1em;
+  overflow:hidden;
+  box-shadow:0 .6em 2em #120826aa;
+  aspect-ratio:16/9;
+  background:black;
+}
+.remote-online #chorus-clip { width:min(100%,129vh) }
+#chorus-video { width:100%; height:100%; display:block }
+#chorus-number {
+  position:absolute;
+  inset:0 auto auto 0;
+  display:grid;
+  place-items:center;
+  width:22%;
+  height:20%;
+  background:#23183f;
+  border-bottom-right-radius:1em;
+  font:750 min(2.2vw,3.8vh)/1 Unbounded,sans-serif;
   color:#ffda69;
-  background:#18193eaa;
+}
+#chorus .actions { order:2 }
+#chorus .actions:empty { display:none }
+@media (max-width:760px) {
+  #chorus:has(#chorus-clip:not([hidden])) { padding-inline:3vw }
+  #chorus-number { font-size:3.3vw }
 }
 #chorus .primary { color:#342310; background:linear-gradient(#ffce5c,#ff972c); box-shadow:0 .2em #ba4816 }
 @media (max-width:760px) {

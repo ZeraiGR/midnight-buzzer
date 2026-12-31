@@ -1,10 +1,10 @@
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { connectRest } from './rest.mjs'
 import { connectMixer } from './mixer.mjs'
 import { connectFullscreen } from './fullscreen.mjs'
-import { importHints, importSongVideos } from './import-hints.mjs'
+import { importChorus, importHints, importSongVideos } from './import-hints.mjs'
 
 const [site, playlist, directory] = process.argv.slice(2)
 const showURL = new URL('/example.html',site)
@@ -31,6 +31,8 @@ try {
   if (process.env.MANDARIN_SONGS) {
     const { songs } = await import('../public/rounds.js')
     await importSongVideos(show,showURL,process.env.MANDARIN_SONGS,songs)
+    const chorus = resolve(process.env.MANDARIN_SONGS,'../Хор')
+    if (existsSync(chorus)) await importChorus(show,showURL,chorus)
   }
   if (process.env.MANDARIN_REST) {
     await connectRest(show,site,process.env.MANDARIN_REST,process.env.MANDARIN_REST_EXTRA)

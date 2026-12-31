@@ -19,6 +19,12 @@ export function importSongVideos(page, site, directory, songs) {
   })
 }
 
+export function importChorus(page, site, directory) {
+  return importMedia(page,site,directory,'chorus-videos','imported-chorus',file => {
+    if (['01.mp4','02.mp4','quiz.json'].includes(file)) return file
+  })
+}
+
 async function importMedia(page, site, directory, key, stamps, nameForFile) {
   const entries = await readdir(directory,{withFileTypes:true})
   const byName = new Map()

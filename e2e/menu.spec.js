@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { generations, songs } from '../public/rounds.js'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { importChorus } from '../mac/import-hints.mjs'
 import { stubHints } from './hint-player.js'
 
 // Use silence to exercise the media element without any song or network requests.
@@ -191,14 +193,20 @@ test('Show logo returns to contests and asks before leaving a room', async ({pag
   await expect(quiz).toBeVisible()
 })
 
-test('Chorus pairs two singers with the show and the host phone', async ({page,browser}) => {
+test('Chorus combines singing and phone votes for the same video', async ({page,browser,baseURL}, info) => {
   await stubHints(page)
   await page.goto('/example.html')
   await page.click('[data-game=chorus]')
-  await expect(page.locator('#chorus-error')).toContainText('нет песен')
+  await expect(page.locator('#chorus-error')).toContainText('Нет видео')
   await page.click('#back')
-  await page.locator('#answers input').first().setInputFiles(silence(45))
-  await expect(page.locator('#ready-count')).toHaveText('1 из 14')
+  const folder = info.outputPath('chorus')
+  await mkdir(folder,{recursive:true})
+  await writeFile(folder+'/01.mp4',silence(20).buffer)
+  await writeFile(folder+'/quiz.json',JSON.stringify([{
+    file:'01.mp4',start:0,reveal:12,end:17,choices:['Раз','Два','Три','Четыре'],correct:1
+  }]))
+  await importChorus(page,baseURL,folder)
+  await page.goto('/example.html')
   const remote = await browser.newPage()
   await page.click('#pair-start')
   const link = page.locator('#pair a')
@@ -218,20 +226,23 @@ test('Chorus pairs two singers with the show and the host phone', async ({page,b
   }
   await expect(page.locator('#chorus-names')).toContainText('Лиза, Кирилл')
   await remote.click('[data-id=start]')
-  const audio = page.locator('#chorus-audio')
-  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(10)
-  await expect(guests[0].locator('.buzz')).toHaveCount(0)
-  await audio.evaluate(a => { a.currentTime = 19.8 })
-  await guests[0].getByRole('button',{name:'Я знаю!'}).click()
+  const video = page.locator('#chorus-video')
+  await expect(video).toBeVisible()
+  await expect(guests[0].locator('.song-choices')).toHaveCount(0)
+  await expect(guests[0].locator('.song-choices button')).toHaveCount(4)
+  await Promise.all([guests[0].locator('.sing').click(),guests[1].locator('[data-choice="1"]').click()])
+  await expect(guests[0].locator('h1')).toHaveText('Вы поёте!')
+  await expect(guests[1].locator('h1')).toHaveText('Ответ принят!')
+  await guests[1].reload()
+  await expect(guests[1].locator('[data-choice="1"]')).toBeDisabled()
+  await expect(remote.locator('#body')).toContainText('Ответили 1 из 2')
+  await remote.click('[data-id=lock]')
   await expect(page.locator('#chorus-title')).toHaveText('Лиза')
   await expect(guests[1].locator('h1')).toHaveText('Поёт Лиза')
   await remote.click('[data-id=miss]')
-  await guests[1].locator('.buzz').click()
-  await expect(guests[0].locator('.buzz')).toHaveCount(0)
-  await expect(remote.locator('#title')).toHaveText('Кирилл')
-  await remote.click('[data-id=hit]')
   await expect(page.locator('#chorus-title')).toHaveText('Семье +1!')
-  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(20)
+  await expect(guests[1].locator('.correct')).toContainText('Два')
+  await expect.poll(() => video.evaluate(a => a.currentTime)).toBeGreaterThan(12)
   await remote.click('[data-id=next]')
   await expect(page.locator('#chorus-title')).toHaveText('1 из 1')
   await expect(guests[0].locator('.ranking')).toHaveCount(0)

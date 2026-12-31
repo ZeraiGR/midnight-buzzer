@@ -361,7 +361,7 @@ export function silenceClip() {
   setTimeout(() => { if (source !== active) source.pause() }, 135)
 }
 
-export function playClip(source, start, failed) {
+export function playClip(source, start, failed, backgroundQuiet = false) {
   presenter.stop()
   unlock()
   if (active && active !== source) silenceClip()
@@ -379,7 +379,7 @@ export function playClip(source, start, failed) {
   // Consecutive words reuse the same video element. An older play() can still reject.
   const request = ++playRequest
   active = source
-  const wait = music.paused && !window.mandarinMix ? 0 : 550
+  const wait = backgroundQuiet || (music.paused && !window.mandarinMix) ? 0 : 550
   mixBackground(true, wait / 1000)
   fade(level, 0, 0.08)
   const begin = () => {
@@ -504,13 +504,16 @@ function recording(i) {
   return answers[songs[i].slot-1] || queue.find(track => normal(track.title).replace(' 5 минут ', ' пять минут ').includes(title))?.file
 }
 
-export function chorusTracks() {
-  return songs.flatMap((song,i) => {
-    const video = songFile(i)
-    const file = video || recording(i)
-    return file ? [{file, title:song.solution, start:video ? 0 : song.start}] : []
-  })
+async function loadChorus() {
+  const files = new Map(await playlistStorage(null,'chorus-videos'))
+  if (!files.has('quiz.json')) return []
+  const rounds = JSON.parse(await files.get('quiz.json').text())
+  return rounds.filter(row => files.has(row.file) && row.start >= 0 && row.reveal > row.start + 10.2 &&
+    row.end > row.reveal && row.choices?.length === 4 && [0,1,2,3].includes(row.correct))
+    .map(row => ({...row,file:files.get(row.file)}))
 }
+
+export const chorusTracks = await loadChorus().catch(() => [])
 
 export function songNotice(i) {
   if (i < 0) return 'Записей для конкурса · ' + el('ready-count').textContent

@@ -117,7 +117,8 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
         if (opening || msg.type === 'join' || room.keys[actor] !== ws.token) throw Error('Сначала войдите в игру.')
         if (msg.revision !== room.revision) throw Error('Ход уже изменился.')
         apply(room.game, actor, msg)
-        room.revision++
+        // Independent votes share the open question revision until the host closes it.
+        if (room.game.mode !== 'chorus' || !['vote','buzz'].includes(msg.type)) room.revision++
       }
     }
     save.run(code, Date.now(), JSON.stringify(room))
