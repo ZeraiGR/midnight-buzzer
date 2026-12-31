@@ -60,7 +60,7 @@
     <div class="intro">
       <h1>Новогодний<br><em>вечер!</em></h1>
       <p>Сегодня выясним, кто самый хитрый, кто самый музыкальный и кто вообще в курсе, что происходит.</p>
-      <p>Впереди 4 конкурса, неожиданные сюрпризы и возможность официально поспорить с родственниками.</p>
+      <p>Впереди 5 конкурсов, неожиданные сюрпризы и возможность официально поспорить с родственниками.</p>
       <strong>Проигрывать можно. Скучать запрещено!</strong>
       <button id="pair-start">Пульт</button>
     </div>
@@ -69,9 +69,29 @@
       <button data-game="secret"><span aria-hidden="true">02</span>Чей это секрет?</button>
       <button data-game="songs"><span aria-hidden="true">03</span>Угадай песню по описанию</button>
       <button data-game="mandarin"><span aria-hidden="true">04</span>Мандарин!<img src="./mandarin.svg" alt=""></button>
+      <button data-game="chorus"><span aria-hidden="true">05</span>А дальше хором!</button>
     </nav>
     <section hidden><h2>Итоги игры</h2><ol></ol></section>
   </main>
+  <div id="chorus" hidden>
+    <div id="chorus-stage">
+      <div>
+        <div id="chorus-tag"></div>
+        <h1 id="chorus-title"></h1>
+        <div id="chorus-copy"></div>
+        <div id="chorus-clock" hidden></div>
+        <div id="chorus-names"></div>
+      </div>
+      <div id="chorus-invite" hidden>
+        <img id="chorus-qr" alt="QR-код для входа в хор">
+        <strong id="chorus-code"></strong>
+      </div>
+    </div>
+    <div id="chorus-error" role="status"></div>
+    <button id="chorus-retry" hidden>Включить звук</button>
+    <div class="actions"></div>
+    <audio id="chorus-audio"></audio>
+  </div>
   <article hidden>
     <p id="tag"></p>
     <h1 id="title"></h1>

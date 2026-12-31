@@ -68,8 +68,15 @@ const inputs = new WeakMap()
 const replacements = new Map()
 el('external-music').hidden = !window.mandarinMix
 
+let chorusQuiet = false
+export function quietForChorus(quiet) {
+  chorusQuiet = quiet
+  mixBackground(quiet)
+}
+
 // Only the Mac launcher provides this local volume control.
 function mixBackground(quiet, seconds = 0.55) {
+  quiet ||= chorusQuiet
   if (context) fade(duck, quiet ? 0.08 : 1, quiet ? seconds : 1.05)
   window.mandarinMix?.(quiet)
 }
@@ -495,6 +502,14 @@ function recording(i) {
   const [first, second] = songs[i].solution.split(' — ')
   const title = normal(second.startsWith('«') ? first : second)
   return answers[songs[i].slot-1] || queue.find(track => normal(track.title).replace(' 5 минут ', ' пять минут ').includes(title))?.file
+}
+
+export function chorusTracks() {
+  return songs.flatMap((song,i) => {
+    const video = songFile(i)
+    const file = video || recording(i)
+    return file ? [{file, title:song.solution, start:video ? 0 : song.start}] : []
+  })
 }
 
 export function songNotice(i) {

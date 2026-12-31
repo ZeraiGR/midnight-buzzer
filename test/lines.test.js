@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { partyLine, quizLine } from '../public/lines.js'
+import { chorusIntro, partyLine, quizLine } from '../public/lines.js'
 import { generations, songs } from '../public/rounds.js'
 
 test('Every prompt and revealed answer has a distinct take', () => {
@@ -51,7 +51,7 @@ test('A complete set of host recordings covers all cards and contests', async ()
   const {cards} = await import('../src/cards.js')
   const {readdirSync} = await import('node:fs')
   const lines = ['menu','scores','secret','generations','songs'].map(mode => partyLine(mode))
-  lines.push(partyLine('secret',0),partyLine('secret',1),quizLine(),quizLine(null,true))
+  lines.push(chorusIntro,partyLine('secret',0),partyLine('secret',1),quizLine(),quizLine(null,true))
   for (const [mode, items] of Object.entries({generations, songs})) {
     items.forEach((card,i) => lines.push(partyLine(mode,i),partyLine(mode,i,true)))
   }

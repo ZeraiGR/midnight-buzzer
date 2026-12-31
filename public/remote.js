@@ -15,6 +15,7 @@ function render(view) {
   const resting = view.actions.some(item => item.id === 'wake')
   document.querySelector('footer').hidden = resting
   el('editor').hidden = resting
+  el('speak').hidden = !!view.noVoice
   el('speak').textContent = view.speaking ? '■ Остановить' : '▶ Ведущий'
   el('speak').setAttribute('aria-pressed',String(view.speaking))
   el('home').hidden = !view.actions.some(item => item.id === 'menu')

@@ -7,7 +7,7 @@ import { dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import QRCode from 'qrcode'
-import { createGame, apply, view } from './game.js'
+import { createGame, createChorus, apply, view } from './game.js'
 import { remoteControl } from './remote.js'
 
 const ttl = 12 * 60 * 60 * 1000
@@ -98,7 +98,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
       if (count.get().n >= 500) throw Error('Слишком много комнат. Попробуйте позже.')
       do { code = String(randomInt(10000,100000)) } while (load.get(code, 0))
       actor = 'host'
-      room = { game:createGame(), revision:0, keys:{host:randomUUID()} }
+      room = { game:msg.mode === 'chorus' ? createChorus() : createGame(), revision:0, keys:{host:randomUUID()} }
     } else {
       if (typeof code !== 'string' || !/^\d{5}$/.test(code)) throw Error('Введите пять цифр кода.')
       const row = load.get(code, Date.now()-ttl)
@@ -123,6 +123,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     if (opening && actor === 'host') {
       const url = new URL(origin)
       url.searchParams.set('room', code)
+      if (room.game.mode === 'chorus') url.searchParams.set('mode','chorus')
       QRCode.toDataURL(url.href, {margin:3,width:420}).then(qr => {
         if (ws.readyState !== 1) return
         ws.qr = qr

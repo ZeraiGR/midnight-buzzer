@@ -1,3 +1,4 @@
+import { openChorus, closeChorus, restChorus } from './chorus.js'
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine, secretExamples, secretRule } from './lines.js'
@@ -22,6 +23,7 @@ function setRest(enabled) {
   rest.hidden = !enabled
   document.body.classList.toggle('resting', enabled)
   restMode(enabled)
+  if (!elChorus.hidden) restChorus(enabled)
   if (enabled) {
     tick()
     rest.focus({preventScroll:true})
@@ -42,6 +44,13 @@ function tick() {
 }
 tick()
 setInterval(tick, 1000)
+
+const elChorus = document.getElementById('chorus')
+menu.querySelector('[data-game="chorus"]').onclick = () => {
+  enterContest('chorus')
+  menu.hidden = true
+  openChorus()
+}
 
 menu.querySelector('[data-game="mandarin"]').onclick = () => {
   enterContest('mandarin')
@@ -99,6 +108,7 @@ function stopMusic() {
 }
 
 function back() {
+  if (!elChorus.hidden) closeChorus()
   stopMusic()
   presenter.set(partyLine(results.hidden ? 'menu' : 'scores'))
   document.body.dataset.scene = 'menu'

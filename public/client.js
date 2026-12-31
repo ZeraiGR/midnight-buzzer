@@ -50,10 +50,19 @@ export function connect(onState, onError, onStatus) {
       delay = Math.min(delay * 2, 6000)
     }
   }
-  window.addEventListener('online', () => { if (socket.readyState === WebSocket.CLOSED) open() })
+  function online() { if (socket.readyState === WebSocket.CLOSED) open() }
+  window.addEventListener('online', online)
   open()
   return {
+    close() {
+      window.removeEventListener('online', online)
+      clearTimeout(timer)
+      socket.onclose = socket.onmessage = socket.onopen = null
+      socket.close()
+      sessionStorage.removeItem(sessionKey)
+    },
     send(msg) {
+      if (session && msg.type === 'create' && msg.mode === 'chorus') return
       if (!session && !ready && ['create', 'join'].includes(msg.type)) {
         pendingEntry = msg
         onStatus(false)

@@ -1,5 +1,5 @@
 import { connect } from './client.js'
-import { quizLine } from './lines.js'
+import { chorusIntro, chorusRules, quizLine } from './lines.js'
 import { createSpeaker } from './speaker.js'
 import { setupRemote } from './screen.js'
 
@@ -34,14 +34,29 @@ function slide(line) {
 $('#read-rules').onclick = () => $('#voice').click()
 $('#rules').onclose = () => present(currentLine)
 
+const chorusInvite = new URLSearchParams(location.search).get('mode') === 'chorus'
+const quizRules = $('#rules ol')
+const singingRules = document.createElement('ol')
+singingRules.hidden = true
+for (const rule of chorusRules) {
+  const item = document.createElement('li')
+  item.textContent = rule
+  singingRules.append(item)
+}
+quizRules.after(singingRules)
+function isChorus() {
+  return state ? state.mode === 'chorus' : chorusInvite && !!$('form')
+}
+
 function home(join) {
-  slide(quizLine(null, join))
+  const chorus = join && chorusInvite
+  slide(chorus ? chorusIntro : quizLine(null, join))
   main.className = 'home'
   main.innerHTML = `
     <div class="hero">
       <section>
-        <div class="eyebrow">Новогодняя викторина</div>
-        <h1>Мандарин<span>!</span></h1>
+        <div class="eyebrow">${chorus ? 'Продолжите песню' : 'Новогодняя викторина'}</div>
+        <h1>${chorus ? 'А дальше хором' : 'Мандарин'}<span>!</span></h1>
         ${join ? `
           <form>
             <label>Код игры<input required name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="5 цифр" value="${/^\d{5}$/.test(room) ? room : ''}"></label>
@@ -153,6 +168,44 @@ function final(players, host) {
     ${host ? '<button class="primary" data-action="restart">Играть ещё</button>' : ''}`
 }
 
+let buzzTimer
+function renderChorus({phase, players, me, buzzer, round, total, score, remaining, blocked}) {
+  clearTimeout(buzzTimer)
+  slide(chorusIntro)
+  const singer = players.find(p => p.id === buzzer)
+  const self = buzzer === me
+  const canBuzz = phase === 'question' && !blocked && remaining > 0
+  let title, text
+  if (phase === 'lobby') {
+    title = 'Вы в хоре!'
+    text = 'Ждём старта. Кнопка появится, когда песня остановится.'
+  } else if (phase === 'listening') {
+    title = 'Слушайте песню…'
+    text = 'Готовьтесь продолжить!'
+  } else if (phase === 'question') {
+    title = blocked ? 'Теперь поют другие' : 'Кто продолжит?'
+    text = blocked ? 'В следующей песне снова ваша очередь.' : 'Успейте нажать и спойте вслух.'
+  } else if (phase === 'answering') {
+    title = self ? 'Ваша очередь!' : 'Поёт ' + singer.name
+    text = self ? 'Спойте продолжение вслух.' : 'Слушаем! Пока не подсказывайте.'
+  } else if (phase === 'result') {
+    title = singer ? 'Семье +1!' : 'А дальше хором!'
+    text = 'Подпевайте все вместе!'
+  } else {
+    title = 'Семейный счёт'
+    text = score + ' из ' + total
+  }
+  main.className = 'player'
+  main.innerHTML = `
+    <section class="stage" data-phase="${phase}">
+      ${phase === 'lobby' || phase === 'final' ? '' : '<div class="eyebrow">Песня ' + round + ' из ' + total + ' · Счёт ' + score + '</div>'}
+      <h1>${esc(title)}</h1>
+      <p>${text}</p>
+      ${canBuzz ? '<button class="buzz" data-action="buzz">Я знаю!</button>' : ''}
+    </section>`
+  if (canBuzz) buzzTimer = setTimeout(() => $('.buzz')?.remove(),remaining)
+}
+
 function render(next) {
   state = next
   const host = state.role === 'host'
@@ -162,9 +215,10 @@ function render(next) {
   $('.brand').removeAttribute('href')
   $('#brand').textContent = host ? `Код ${state.code}` : players.find(p => p.id === me)?.name
   $('#exit').hidden = false
+  $('#error').hidden = true
+  if (state.mode === 'chorus') return renderChorus(state)
   $('#series').hidden = state.totalRounds === 1
   slide(quizLine(state))
-  $('#error').hidden = true
   if (phase !== 'board') $('#confirm').close()
   main.className = host ? 'host' : 'player'
   main.innerHTML = `
@@ -188,7 +242,7 @@ function confirm(action) {
   const end = action === 'finish'
   $('#confirm h2').textContent = end ? 'Подвести итоги?' : 'Выйти из игры?'
   $('#confirm p').textContent = end ? 'Оставшиеся вопросы сгорят.' : state.role === 'host'
-    ? 'Вы потеряете управление этой игрой.' : 'Вы потеряете доступ к своему счёту.'
+    ? 'Вы потеряете управление этой игрой.' : isChorus() ? 'Семейный счёт сохранится.' : 'Вы потеряете доступ к своему счёту.'
   const ok = $('#confirm .primary')
   ok.textContent = end ? 'К итогам' : 'Выйти'
   ok.dataset.action = 'confirm-' + action
@@ -220,7 +274,9 @@ document.addEventListener('click', event => {
     case 'join': return home(true)
     case 'home': return home(false)
     case 'rules':
-      present(quizLine({phase:'rules'}))
+      quizRules.hidden = isChorus()
+      singingRules.hidden = !quizRules.hidden
+      present(isChorus() ? chorusIntro : quizLine({phase:'rules'}))
       return $('#rules').showModal()
     case 'close': return button.closest('dialog').close()
     case 'leave':

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { apply, createGame, view } from '../src/game.js'
+import { apply, createGame, createChorus, view } from '../src/game.js'
 
 function reject(game, actor, msg) {
   const before = structuredClone(game)
@@ -158,4 +158,41 @@ test('Each round has four new topics, only the current board is playable, rematc
   assert.ok(game.board.every(c => !c.used && !previous.has(c.id)))
   reject(game, 'host', null)
   reject(game, 'host', { type: 'unknown' })
+})
+
+test('Chorus awards one shared point, locks the first singer and allows another attempt', () => {
+  const game = createChorus()
+  const host = (type,extra = {}) => apply(game,'host',{type,...extra})
+  const buzz = {type:'buzz'}
+  reject(game,'host',{type:'start',total:1})
+  for (const id of ['one','two']) apply(game,id,{type:'join',name:id})
+  reject(game,'one',{type:'start',total:1})
+  reject(game,'host',{type:'start',total:0})
+  host('start',{total:2})
+  reject(game,'one',buzz)
+  host('open')
+  reject(game,'guest',buzz)
+  apply(game,'one',buzz)
+  reject(game,'two',buzz)
+  reject(game,'one',{type:'judge',correct:true})
+  host('judge',{correct:false})
+  assert.equal(view(game,'one').blocked,true)
+  reject(game,'one',buzz)
+  apply(game,'two',buzz)
+  host('judge',{correct:true})
+  reject(game,'host',{type:'judge',correct:true})
+  assert.equal(game.score,1)
+  assert.equal('score' in view(game,'two').players[0],false)
+  host('next')
+  host('open')
+  assert.equal(view(game,'one').blocked,false)
+  game.until = Date.now() - 1
+  reject(game,'one',buzz)
+  host('reveal')
+  host('next')
+  assert.equal(game.phase,'final')
+  assert.equal(game.score,1)
+  host('restart')
+  assert.equal(game.players.length,2)
+  assert.equal(game.score,0)
 })

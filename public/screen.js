@@ -103,10 +103,18 @@ function controls(show, musicHelp) {
   if (!voice.disabled) handlers.set('voice', () => voice.click())
 
   if (frame?.hidden && !document.querySelector('main').hidden) {
-    const labels = ['Битва поколений','Чей это секрет?','Угадай песню','Мандарин!']
+    const labels = ['Битва поколений','Чей это секрет?','Угадай песню','Мандарин!','А дальше хором!']
     document.querySelectorAll('main [data-game]').forEach((el,i) => {
       button(el,el.dataset.game,labels[i],'contest')
     })
+  } else if (frame?.hidden && !$('chorus').hidden) {
+    view.title = $('chorus-title').textContent
+    view.subtitle = $('chorus-tag').textContent
+    view.body = $('chorus-error').textContent || $('chorus-copy').textContent
+    view.noVoice = voice.disabled
+    for (const node of $('chorus').querySelectorAll('[data-cmd]:enabled')) {
+      action(node.dataset.cmd,node.textContent,() => node.click(),node.classList.contains('primary') ? 'main' : '')
+    }
   } else if (frame?.hidden) {
     view.title = $('title').textContent
     view.subtitle = $('tag').textContent
@@ -167,7 +175,7 @@ function controls(show, musicHelp) {
     },'quiet')
   }
   portraitControls(action)
-  if (frame) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
+  if (frame && $('chorus-clock').hidden) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
   return {view,handlers}
 }
 
@@ -218,6 +226,10 @@ export function setupRemote(trigger, show) {
     }
     return handlers
   }
+
+  document.getElementById('chorus')?.addEventListener('chorus-state', () => {
+    if (online) sync()
+  })
 
   const channel = remoteLink('screen', msg => {
     if (msg.type === 'press') {

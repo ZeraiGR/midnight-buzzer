@@ -25,6 +25,73 @@ function check(condition, message = 'Сейчас это действие нед
   if (!condition) throw new Error(message)
 }
 
+export function createChorus() {
+  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, score:0, blocked:[], buzzer:null }
+}
+
+function openBuzz(game) {
+  game.phase = 'question'
+  game.until = Date.now() + 10000
+  game.buzzer = null
+}
+
+function chorusTurn(game, actor, msg) {
+  if (msg.type === 'buzz') {
+    check(game.players.some(player => player.id === actor))
+    check(game.phase === 'question' && Date.now() < game.until, 'Кнопка уже закрыта.')
+    check(!game.blocked.includes(actor), 'Дайте другим спеть.')
+    game.buzzer = actor
+    game.phase = 'answering'
+    return
+  }
+  check(actor === 'host', 'Доступно только ведущему.')
+  switch (msg.type) {
+    case 'start':
+      check(game.phase === 'lobby' && game.players.length)
+      check(Number.isInteger(msg.total) && msg.total >= 1 && msg.total <= 50)
+      game.total = msg.total
+      game.round = 1
+      game.phase = 'listening'
+      return
+    case 'open':
+      check(game.phase === 'listening')
+      return openBuzz(game)
+    case 'judge':
+      check(game.phase === 'answering' && typeof msg.correct === 'boolean')
+      if (msg.correct) game.score++
+      else {
+        game.blocked.push(game.buzzer)
+        game.buzzer = null
+        if (game.blocked.length < game.players.length) return openBuzz(game)
+      }
+      game.phase = 'result'
+      return
+    case 'reveal':
+      check(['question','listening','answering'].includes(game.phase))
+      game.buzzer = null
+      game.phase = 'result'
+      return
+    case 'next':
+      check(game.phase === 'result')
+      if (game.round === game.total) game.phase = 'final'
+      else {
+        game.round++
+        game.phase = 'listening'
+        game.buzzer = null
+        game.blocked = []
+      }
+      return
+    case 'finish':
+      game.phase = 'final'
+      return
+    case 'restart':
+      check(game.phase === 'final')
+      Object.assign(game,createChorus(),{players:game.players})
+      return
+    default: throw new Error('Неизвестная команда.')
+  }
+}
+
 function join(game, actor, rawName) {
   check(game.phase !== 'final', 'Игра уже закончилась.')
   check(game.players.length < 12, 'В комнате уже 12 игроков.')
@@ -55,6 +122,7 @@ function judge(game, correct) {
 export function apply(game, actor, msg) {
   check(msg && typeof msg.type === 'string')
   if (msg.type === 'join') return join(game, actor, msg.name)
+  if (game.mode === 'chorus') return chorusTurn(game, actor, msg)
   if (msg.type === 'buzz') {
     check(game.players.some(p => p.id === actor))
     check(game.phase === 'question', 'Кнопка уже закрыта.')
@@ -108,6 +176,11 @@ export function apply(game, actor, msg) {
 }
 
 export function view(game, actor) {
+  if (game.mode === 'chorus') {
+    const {mode,phase,players,score,buzzer,total,round,blocked,until} = game
+    return {mode,phase,players:players.map(({id,name}) => ({id,name})),score,buzzer,total,round,
+      blocked:blocked.includes(actor), remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
+  }
   const { phase, players, buzzer, blocked, reaction, round = 1 } = game
   const board = currentBoard(game).map(({ id, category, points, used }) => ({ id, category, points, used }))
   const totalQuestions = game.board.length
