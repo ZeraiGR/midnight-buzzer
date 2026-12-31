@@ -136,6 +136,22 @@ article { display:flex; flex-direction:column; justify-content:center; align-ite
 #title { font-size:clamp(1.5rem,4vw,4.8rem) }
 #text,#solution { white-space:pre-line; max-width:42em; font-size:1.23em }
 #solution { color:#ffda69; font-weight:600 }
+article:has(#secret-examples:not([hidden])) { gap:min(.85em,2vh); padding-block:2vh 6vh }
+#secret-examples {
+  max-width:100%;
+  padding:.8em 1.4em 1em;
+  background:linear-gradient(120deg,#171d52e8,#351e55e8);
+  border:1px solid #ffdc875e;
+  border-radius:1em;
+  font-size:clamp(1rem,min(1.86vw,3.55vh),2.6rem);
+  line-height:1.28;
+}
+#examples-heading { display:flex; align-items:center; gap:1em; color:#ffda69; font-size:.9em }
+#examples-heading::before,#examples-heading::after { content:''; flex:1; border-top:1px solid #ffda6966 }
+#secret-examples ul { margin:.72em 0 0; padding:0; list-style:none; text-align:left }
+#secret-examples li { display:flex; align-items:baseline; gap:.68em }
+#secret-examples li::before { content:'✦'; color:#ffcb60; font-size:.83em }
+#secret-examples li + li { margin-top:.48em }
 .actions { display:flex; align-items:center; justify-content:center; gap:.9em; flex-wrap:wrap; max-width:100% }
 .remote-online .actions,
 .remote-online #meme-replay,
@@ -192,6 +208,7 @@ body.has-meme .actions button { padding:.48em 1em }
   nav { gap:.85rem }
   nav button { padding:.64em .85em; min-height:3.85em; font-size:clamp(.91rem,3.8vw,1.25rem) }
   #text,#solution { font-size:1.05em }
+  #secret-examples { padding:.85em }
   body:not([data-scene=menu]) article { padding:1em 4vw 12vh }
   body.has-meme article { padding:1em 4vw }
   body.has-meme .spruce { opacity:.4 }

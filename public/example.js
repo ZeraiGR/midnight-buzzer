@@ -1,6 +1,6 @@
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
-import { partyLine } from './lines.js'
+import { partyLine, secretExamples } from './lines.js'
 import { restMode, restClock } from './rest.js'
 import { setupRemote } from './screen.js'
 
@@ -74,8 +74,14 @@ const el = id => document.getElementById(id)
 const stage = document.querySelector('article')
 const rules = {
   generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 10 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
-  secret: ['Чей это секрет?', 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу. Например, «Я тайно репетирую интервью в душе».', 'Начать расследование'],
+  secret: ['Чей это секрет?', 'Напишите на бумажке один забавный факт о себе. Не указывайте имя. Положите записку в шляпу.', 'Начать расследование'],
   songs: ['Угадай песню по описанию', 'Угадайте песню по описанию ведущего. Когда все назовут свои версии, нажмите «Показать ответ». У вас будет 30 секунд, чтобы спеть вместе!', 'Поехали!']
+}
+const examples = el('secret-examples')
+for (const text of secretExamples) {
+  const item = document.createElement('li')
+  item.textContent = text
+  examples.querySelector('ul').append(item)
 }
 let mode, index
 setupRemote(el('pair-start'), {
@@ -114,6 +120,7 @@ function showRound() {
   el('tag').textContent = index < 0 ? 'Как играть' : (index+1) + ' из ' + count
   el('title').textContent = title
   el('text').textContent = intro
+  examples.hidden = mode !== 'secret' || index >= 0
   if (index < 0) return
   if (mode === 'secret') {
     el('tag').textContent = 'Передайте шляпу ведущему'

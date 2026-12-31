@@ -24,6 +24,25 @@ async function pair(page, phone, manual = false) {
   return url
 }
 
+test('Secret examples can be narrated from the phone and return with the rules', async ({page,browser}) => {
+  const phone = await browser.newPage()
+  await page.goto('/example.html')
+  await pair(page,phone)
+  await phone.click('[data-id=secret]')
+  const examples = page.locator('#secret-examples')
+  await expect(examples).toBeVisible()
+  const take = page.waitForResponse(r => r.url().includes('/voice/secret-examples.mp3'))
+  await phone.click('#speak')
+  expect((await take).ok()).toBe(true)
+  await expect(page.locator('#presenter')).toHaveAttribute('aria-pressed','true')
+  await phone.click('[data-id=next]')
+  await expect(examples).toBeHidden()
+  await expect(page.locator('#presenter')).toHaveAttribute('aria-pressed','false')
+  await phone.click('[data-id=previous]')
+  await expect(examples).toBeVisible()
+  await phone.close()
+})
+
 test('Phone advances through 20 words and returns to the menu after the last answer', async ({page,browser}) => {
   const phone = await browser.newPage()
   await page.goto('/example.html')

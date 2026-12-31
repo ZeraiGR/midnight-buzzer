@@ -117,7 +117,16 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
     await page.click('#next')
   }
   await page.click('[data-game=secret]')
+  await expect(page.locator('#secret-examples li')).toHaveText([
+    'В детстве я пытался продать собственного брата.',
+    'Я тайно репетирую интервью, когда принимаю душ.',
+    'Однажды я случайно сел в чужую машину.',
+    'Я умею шевелить ушами.',
+    'В школе я подделывал подписи родителей.'
+  ])
+  await expect(page.locator('#next')).toBeInViewport({ratio:1})
   await page.click('#next')
+  await expect(page.locator('#secret-examples')).toBeHidden()
   await expect(page.locator('#text')).toContainText('записку')
   await page.click('#back')
   await page.click('#open-player')
