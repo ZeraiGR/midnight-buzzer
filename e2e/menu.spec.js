@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { generations } from '../public/rounds.js'
+import { generations, songs } from '../public/rounds.js'
 import { stubHints } from './hint-player.js'
 
 // Use silence to exercise the media element without any song or network requests.
@@ -143,13 +143,15 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
   await first.setInputFiles(silence(45))
   await expect(page.locator('#answer-note')).toContainText('сохранены')
   await page.reload()
-  await expect(page.locator('#ready-count')).toHaveText('1 из 8')
+  await expect(page.locator('#ready-count')).toHaveText('1 из 14')
   await page.click('[data-game=songs]')
   await page.click('#next')
-  for (let i=0;i<8;i++) {
+  for (const [i,song] of songs.entries()) {
+    await expect(page.locator('#text')).toHaveText(song.text)
     await expect(page.locator('#solution')).toBeHidden()
     await page.click('#reveal')
     await expect(page.locator('#solution')).toBeVisible()
+    await expect(page.locator('#solution')).toHaveText(song.solution)
     if (i===0) {
       await expect(page.locator('article input[type=file]:visible,#play,#file')).toHaveCount(0)
       const clip = page.locator('#song-clip')

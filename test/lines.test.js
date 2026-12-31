@@ -30,6 +30,15 @@ test('New positions keep the recordings for the same words', () => {
   }
 })
 
+test('The new songs precede the original finale without taking its audio slot', () => {
+  assert.deepEqual(songs.map(song => song.slot),[1,2,3,4,5,6,7,9,10,11,12,13,14,8])
+  assert.match(songs[7].solution,/Песня про зайцев/)
+  assert.match(songs[11].solution,/Династия/)
+  assert.match(songs.at(-1).solution,/Верка Сердючка/)
+  assert.equal(partyLine('songs',7).id,'song-9')
+  assert.equal(partyLine('songs',13,true).id,'song-8-answer')
+})
+
 test('The speaker never reads the private answer while judging', () => {
   const current = {id:'sample',category:'Test',points:100,question:'Question?',answer:'SECRET'}
   for (const phase of ['question','answering','result']) {

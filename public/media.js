@@ -494,7 +494,7 @@ let answers = [], changed = false, clipUrl, endTimer
 function recording(i) {
   const [first, second] = songs[i].solution.split(' — ')
   const title = normal(second.startsWith('«') ? first : second)
-  return answers[i] || queue.find(track => normal(track.title).replace(' 5 минут ', ' пять минут ').includes(title))?.file
+  return answers[songs[i].slot-1] || queue.find(track => normal(track.title).replace(' 5 минут ', ' пять минут ').includes(title))?.file
 }
 
 export function songNotice(i) {
@@ -539,7 +539,7 @@ function listAnswers() {
           input.value = ''
           return
         }
-        answers[i] = file
+        answers[songs[i].slot-1] = file
         saveAnswers()
       }
       probe.src = URL.createObjectURL(file)

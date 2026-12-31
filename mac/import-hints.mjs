@@ -14,7 +14,8 @@ export function importHints(page, site, directory, words) {
 
 export function importSongVideos(page, site, directory, songs) {
   return importMedia(page, site, directory, 'song-videos', 'imported-videos', file => {
-    if (/^0[1-8]\.mp4$/.test(file)) return songs[Number(file[1])-1]?.solution
+    const match = /^(\d{2})\.mp4$/.exec(file)
+    if (match) return songs.find(song => song.slot === Number(match[1]))?.solution
   })
 }
 
