@@ -136,8 +136,11 @@ article { display:flex; flex-direction:column; justify-content:center; align-ite
 #title { font-size:clamp(1.5rem,4vw,4.8rem) }
 #text,#solution { white-space:pre-line; max-width:42em; font-size:1.23em }
 #solution { color:#ffda69; font-weight:600 }
-article:has(#secret-examples:not([hidden])) { gap:min(.85em,2vh); padding-block:2vh 6vh }
+article:has(#secret-examples:not([hidden])) :is(#tag,#text) { display:none }
 #secret-examples {
+  margin:0;
+  list-style:none;
+  text-align:left;
   max-width:100%;
   padding:.8em 1.4em 1em;
   background:linear-gradient(120deg,#171d52e8,#351e55e8);
@@ -146,9 +149,6 @@ article:has(#secret-examples:not([hidden])) { gap:min(.85em,2vh); padding-block:
   font-size:clamp(1rem,min(1.86vw,3.55vh),2.6rem);
   line-height:1.28;
 }
-#examples-heading { display:flex; align-items:center; gap:1em; color:#ffda69; font-size:.9em }
-#examples-heading::before,#examples-heading::after { content:''; flex:1; border-top:1px solid #ffda6966 }
-#secret-examples ul { margin:.72em 0 0; padding:0; list-style:none; text-align:left }
 #secret-examples li { display:flex; align-items:baseline; gap:.68em }
 #secret-examples li::before { content:'✦'; color:#ffcb60; font-size:.83em }
 #secret-examples li + li { margin-top:.48em }

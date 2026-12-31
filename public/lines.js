@@ -1,5 +1,6 @@
 import { generations, songs } from './rounds.js'
 
+export const secretRule = 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу.'
 export const secretExamples = [
   'В детстве я пытался продать собственного брата.',
   'Я тайно репетирую интервью, когда принимаю душ.',
@@ -45,9 +46,11 @@ const songJokes = [
 export function partyLine(mode, index = -1, answer = false) {
   if (mode === 'menu') return line('welcome', 'Добрый вечер! Сегодня выясним, кто в семье лучше всех соображает. Мамы! Дайте остальным хотя бы один шанс. Выбирайте конкурс!')
   if (mode === 'scores') return line('scores', 'Итоги на экране. Победителям аплодисменты. Остальные получают право объяснить, что кнопка заела.', true)
-  if (mode === 'secret') return index < 0
-    ? line('secret-examples', 'Чей это секрет? Напишите на бумажке забавный факт о себе и положите в шляпу. Без подписи. Папа, печать тоже не нужна. Вот несколько примеров. ' + secretExamples.join(' '))
-    : line('secret-draw', 'Вытяните записку и прочитайте вслух. Все угадывают, автор признаётся последним. Почерк экспертизе не подлежит.', true)
+  if (mode === 'secret') {
+    if (index < 0) return line('secret-rule', secretRule)
+    if (index === 0) return line('secret-notes', secretExamples.join(' '))
+    return line('secret-draw', 'Вытяните записку и прочитайте вслух. Все угадывают, автор признаётся последним. Почерк экспертизе не подлежит.', true)
+  }
   if (mode === 'generations') {
     if (index < 0) return line('words-intro-20', 'Битва поколений. Молодые и вечно молодые, объясняйте слова друг друга. У каждой команды десять ходов. Смотрите на мем и угадывайте значение слова. Подсматривать в телефон запрещено. В потолок можно.', true)
     const [word, , meaning, take = index+1] = generations[index]

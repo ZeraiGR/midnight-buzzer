@@ -24,22 +24,38 @@ async function pair(page, phone, manual = false) {
   return url
 }
 
-test('Secret examples can be narrated from the phone and return with the rules', async ({page,browser}) => {
+test('Phone shows and narrates the rule and the five notes separately', async ({page,browser}) => {
   const phone = await browser.newPage()
   await page.goto('/example.html')
   await pair(page,phone)
   await phone.click('[data-id=secret]')
   const examples = page.locator('#secret-examples')
+  const next = phone.locator('[data-id=next]')
+  async function narrate(name) {
+    const take = page.waitForResponse(r => r.url().includes('/voice/' + name + '.mp3'))
+    await phone.click('#speak')
+    expect((await take).ok()).toBe(true)
+    await expect(phone.locator('#speak')).toHaveAttribute('aria-pressed','true')
+  }
+  await expect(next).toHaveText('Показать примеры')
+  await expect(examples).toBeHidden()
+  await narrate('secret-rule')
+  await next.click()
   await expect(examples).toBeVisible()
-  const take = page.waitForResponse(r => r.url().includes('/voice/secret-examples.mp3'))
-  await phone.click('#speak')
-  expect((await take).ok()).toBe(true)
-  await expect(page.locator('#presenter')).toHaveAttribute('aria-pressed','true')
+  await expect(next).toHaveText('Начать расследование')
+  await expect(phone.locator('#body')).toBeEmpty()
+  await expect(phone.locator('#speak')).toHaveAttribute('aria-pressed','false')
+  await narrate('secret-notes')
   await phone.click('[data-id=next]')
   await expect(examples).toBeHidden()
   await expect(page.locator('#presenter')).toHaveAttribute('aria-pressed','false')
+  await expect(next).toHaveText('К конкурсам')
   await phone.click('[data-id=previous]')
   await expect(examples).toBeVisible()
+  await expect(next).toHaveText('Начать расследование')
+  await phone.click('[data-id=previous]')
+  await expect(examples).toBeHidden()
+  await expect(next).toHaveText('Показать примеры')
   await phone.close()
 })
 

@@ -42,7 +42,7 @@ test('A complete set of host recordings covers all cards and contests', async ()
   const {cards} = await import('../src/cards.js')
   const {readdirSync} = await import('node:fs')
   const lines = ['menu','scores','secret','generations','songs'].map(mode => partyLine(mode))
-  lines.push(partyLine('secret',0),quizLine(),quizLine(null,true))
+  lines.push(partyLine('secret',0),partyLine('secret',1),quizLine(),quizLine(null,true))
   for (const [mode, items] of Object.entries({generations, songs})) {
     items.forEach((card,i) => lines.push(partyLine(mode,i),partyLine(mode,i,true)))
   }

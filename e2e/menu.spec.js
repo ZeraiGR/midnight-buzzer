@@ -117,6 +117,11 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
     await page.click('#next')
   }
   await page.click('[data-game=secret]')
+  await expect(page.locator('#text')).toHaveText('Запишите по одному забавному факту о себе без имени и сложите записки в шляпу.')
+  await expect(page.locator('#secret-examples')).toBeHidden()
+  await page.getByRole('button',{name:'Показать примеры'}).click()
+  await expect(page.locator('#text')).toBeHidden()
+  await expect(page.locator('#title')).toHaveText('Примеры записок')
   await expect(page.locator('#secret-examples li')).toHaveText([
     'В детстве я пытался продать собственного брата.',
     'Я тайно репетирую интервью, когда принимаю душ.',

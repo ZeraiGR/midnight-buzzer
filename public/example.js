@@ -1,6 +1,6 @@
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
-import { partyLine, secretExamples } from './lines.js'
+import { partyLine, secretExamples, secretRule } from './lines.js'
 import { restMode, restClock } from './rest.js'
 import { setupRemote } from './screen.js'
 
@@ -74,14 +74,14 @@ const el = id => document.getElementById(id)
 const stage = document.querySelector('article')
 const rules = {
   generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 10 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
-  secret: ['Чей это секрет?', 'Напишите на бумажке один забавный факт о себе. Не указывайте имя. Положите записку в шляпу.', 'Начать расследование'],
+  secret: ['Чей это секрет?', secretRule, 'Показать примеры'],
   songs: ['Угадай песню по описанию', 'Угадайте песню по описанию ведущего. Когда все назовут свои версии, нажмите «Показать ответ». У вас будет 30 секунд, чтобы спеть вместе!', 'Поехали!']
 }
 const examples = el('secret-examples')
 for (const text of secretExamples) {
   const item = document.createElement('li')
   item.textContent = text
-  examples.querySelector('ul').append(item)
+  examples.append(item)
 }
 let mode, index
 setupRemote(el('pair-start'), {
@@ -110,7 +110,7 @@ function back() {
 function showRound() {
   stopMusic()
   const [title, intro, start] = rules[mode]
-  const count = mode === 'songs' ? songs.length : mode === 'generations' ? generations.length : 1
+  const count = mode === 'songs' ? songs.length : mode === 'generations' ? generations.length : 2
   if (index >= count) return back()
   presenter.set(partyLine(mode, index))
   el('solution').hidden = true
@@ -120,7 +120,14 @@ function showRound() {
   el('tag').textContent = index < 0 ? 'Как играть' : (index+1) + ' из ' + count
   el('title').textContent = title
   el('text').textContent = intro
-  examples.hidden = mode !== 'secret' || index >= 0
+  examples.hidden = mode !== 'secret' || index !== 0
+  if (!examples.hidden) {
+    el('tag').textContent = ''
+    el('title').textContent = 'Примеры записок'
+    el('text').textContent = ''
+    el('next').textContent = 'Начать расследование'
+    return
+  }
   if (index < 0) return
   if (mode === 'secret') {
     el('tag').textContent = 'Передайте шляпу ведущему'
