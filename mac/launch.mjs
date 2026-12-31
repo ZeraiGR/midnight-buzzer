@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { atMidnight, switchToLive } from './moscow-live.mjs'
 import { connectRest } from './rest.mjs'
 import { connectMixer } from './mixer.mjs'
 import { connectFullscreen } from './fullscreen.mjs'
@@ -46,6 +47,8 @@ try {
     await music.goto(musicURL.href,{waitUntil:'commit'}).catch(() => {})
     await show.bringToFront()
   }
+  atMidnight(() => switchToLive(show,showURL.href,musicURL?.href))
+    .catch(() => console.warn('Откройте https://www.1tv.ru/live вручную'))
   context.on('page', watch)
   for (const page of context.pages()) watch(page)
   function watch(page) {
