@@ -83,7 +83,7 @@ export function chorusAnswer() {
 function scoreboard(players,phase) {
   const board = el('board')
   board.replaceChildren()
-  board.hidden = !['question','answering','result','final'].includes(phase)
+  board.hidden = !['result','final'].includes(phase)
   if (board.hidden) return
   const final = phase === 'final'
   const medals = ['','🥇','🥈','🥉']
@@ -123,7 +123,17 @@ function render(next) {
   el('invite').hidden = !lobby
   el('tag').textContent = 'Песня ' + round + ' из ' + total
   panel.dataset.phase = phase
-  clip.hidden = !['listening','result'].includes(phase)
+  const paused = phase === 'question' || phase === 'answering'
+  clip.hidden = !paused && !['listening','result'].includes(phase)
+  el('timer').hidden = !paused
+  if (paused && changed) {
+    // All four choices are visible five seconds before the reveal.
+    const track = tracks[round - 1]
+    if (!video.src) video.src = URL.createObjectURL(track.file)
+    const frame = track.reveal - 5
+    if (Math.abs(video.currentTime - frame) > .05) video.currentTime = frame
+    el('timer').textContent = 'Ⅱ'
+  }
   if (phase !== 'result') scoreboard(players,phase)
   else if (!changed) clip.hidden = !el('board').hidden
   el('number').textContent = round + ' / ' + total
@@ -141,13 +151,13 @@ function render(next) {
     copy.textContent = 'Вспоминайте продолжение.'
     button('repeat','Сначала',listen)
   } else if (phase === 'question') {
-    title.textContent = 'Знаете продолжение?'
+    title.textContent = state.blocked.length ? 'Перехват! Жмите на телефоне' : 'Знаете продолжение?'
     copy.textContent = 'Жмите на телефоне!'
     if (changed) {
       const deadline = Date.now() + remaining
       const tick = () => {
         const left = Math.max(0,deadline - Date.now())
-        el('names').textContent = Math.ceil(left/1000) + ' сек.'
+        el('timer').textContent = Math.ceil(left/1000)
         if (!left) {
           clearInterval(countdown)
           if (online && state.phase === 'question') client.send({type:'lock'})

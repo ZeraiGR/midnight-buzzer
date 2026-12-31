@@ -179,6 +179,11 @@ test('Chorus takes only the first buzz, waits for judgement and resets scores', 
     reject(game,'host',{type:'lock'})
     reject(game,id,{type:'judge',correct:true})
     host('judge',{correct:id !== 'four'})
+    if (id === 'four') {
+      assert.equal(game.phase,'question')
+      reject(game,id,buzz)
+      host('lock')
+    }
     reject(game,'host',{type:'judge',correct:true})
     host('next')
   }
@@ -203,4 +208,33 @@ test('Chorus takes only the first buzz, waits for judgement and resets scores', 
     host('next')
   }
   assert.deepEqual(view(game,'host').players.slice(0,2).map(p => p.place),[1,1])
+})
+
+test('Chorus gives each player one try per song and ends after the last miss', () => {
+  const game = createChorus()
+  const host = (type,extra = {}) => apply(game,'host',{type,...extra})
+  const buzz = {type:'buzz'}
+  for (const id of ['a','b','c']) apply(game,id,{type:'join',name:id})
+  host('start',{total:2})
+  host('open')
+  for (const id of ['a','b','c']) {
+    apply(game,id,buzz)
+    host('judge',{correct:false})
+    reject(game,id,buzz)
+    assert.equal(game.buzzer,null)
+    if (id !== 'c') {
+      assert.equal(game.phase,'question')
+      reject(game,'a',buzz)
+      assert.ok(view(game,'a').remaining > 9000)
+    }
+  }
+  assert.equal(game.phase,'result')
+  host('next')
+  host('open')
+  apply(game,'a',buzz)
+  host('judge',{correct:false})
+  apply(game,'b',buzz)
+  reject(game,'c',buzz)
+  host('judge',{correct:true})
+  assert.deepEqual(game.players.map(p => p.score),[0,1,0])
 })

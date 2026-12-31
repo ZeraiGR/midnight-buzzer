@@ -308,6 +308,7 @@ body[data-scene=chorus] { --sky:#302855; --aurora:#a43767 }
 #chorus:has(#chorus-clip:not([hidden])) :is(#chorus-title,#chorus-copy) { margin:0; font-size:1.1em }
 #chorus:has(#chorus-clip:not([hidden])) #chorus-copy { display:none }
 #chorus-clip {
+  container-type:inline-size;
   order:1;
   width:min(100%,108vh);
   position:relative;
@@ -319,6 +320,20 @@ body[data-scene=chorus] { --sky:#302855; --aurora:#a43767 }
 }
 .remote-online #chorus-clip { width:min(100%,129vh) }
 #chorus-video { width:100%; height:100%; display:block }
+#chorus-timer {
+  position:absolute;
+  left:44%;
+  top:70%;
+  width:12%;
+  height:26%;
+  display:grid;
+  place-items:center;
+  border-radius:24%;
+  background:#23183f;
+  color:#ffda69;
+  font:800 7cqw/1 Rubik,sans-serif;
+  box-shadow:inset 0 0 0 .04em #ffda69;
+}
 #chorus-number {
   position:absolute;
   inset:0 auto auto 0;
@@ -393,7 +408,6 @@ body[data-scene=secret] #solution { font:800 clamp(1.8rem,3.8vw,4rem)/1.2 Unboun
 }
 #chorus-board b { color:#ffdc76; font-size:1.4em }
 #chorus-board strong { grid-column:1/-1; color:#ffdc76; font-size:.82em }
-#chorus[data-phase=question] #chorus-names { margin:.15em; font-size:1.8em }
 #chorus:has(#chorus-board:not([hidden])) { gap:1.8vh; padding-block:2vh }
 #chorus:has(#chorus-board:not([hidden])) #chorus-title { margin:.1em 0 }
 @media (prefers-reduced-motion:no-preference) {

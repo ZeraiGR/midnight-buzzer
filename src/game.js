@@ -26,13 +26,14 @@ function check(condition, message = 'Сейчас это действие нед
 }
 
 export function createChorus() {
-  return { mode:'chorus', phase:'lobby', players:[], total:0, round:0, buzzer:null }
+  return { mode:'chorus', phase:'lobby', players:[], blocked:[], total:0, round:0, buzzer:null }
 }
 
 function chorusTurn(game, actor, msg) {
+  game.blocked ??= []
   if (msg.type === 'buzz') {
     const player = game.players.find(p => p.id === actor)
-    check(player)
+    check(player && !game.blocked.includes(actor))
     const now = Date.now()
     check(game.phase === 'question' && now < game.until, 'Приём ответов завершён.')
     game.buzzer = actor
@@ -62,7 +63,17 @@ function chorusTurn(game, actor, msg) {
     case 'judge':
       check(game.phase === 'answering' && typeof msg.correct === 'boolean')
       game.won = msg.correct
-      if (msg.correct) game.players.find(p => p.id === game.buzzer).score++
+      if (msg.correct) {
+        game.players.find(p => p.id === game.buzzer).score++
+      } else {
+        game.blocked.push(game.buzzer)
+        game.buzzer = null
+        if (game.blocked.length < game.players.length) {
+          game.phase = 'question'
+          game.until = Date.now() + 10000
+          return
+        }
+      }
       game.phase = 'result'
       return
     case 'next':
@@ -73,6 +84,7 @@ function chorusTurn(game, actor, msg) {
         game.phase = 'listening'
       }
       game.buzzer = null
+      game.blocked = []
       delete game.won
       return
     case 'finish':
@@ -185,7 +197,7 @@ export function view(game, actor) {
         p.award = i === 0 && p.best != null ? 'Палец быстрее мысли' : awards[i]
       }
     }
-    return {mode,phase,players:ranked,buzzer,total,round,won,
+    return {mode,phase,players:ranked,buzzer,total,round,won,blocked:game.blocked ?? [],
       remaining:phase === 'question' ? Math.max(0,until-Date.now()) : 0}
   }
   const { phase, players, buzzer, blocked, reaction, round = 1 } = game

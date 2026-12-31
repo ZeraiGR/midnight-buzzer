@@ -169,18 +169,20 @@ function final(players, host) {
 }
 
 let buzzTimer
-function renderChorus({phase, players, me, buzzer, round, total, remaining, won}) {
+function renderChorus({phase, players, me, buzzer, round, total, remaining, won, blocked = []}) {
   clearTimeout(buzzTimer)
   slide(chorusIntro)
   const singer = players.find(p => p.id === buzzer)
   const player = players.find(p => p.id === me)
   const self = buzzer === me
-  const ready = phase === 'question' && remaining > 0
+  const tried = blocked.includes(me)
+  const ready = phase === 'question' && remaining > 0 && !tried
   const final = phase === 'final'
   const [title,text] = {
     lobby:['Вы в хоре!', 'Увидите кнопку «ЖМИ!» — нажимайте, если знаете продолжение.'],
     listening:['Слушайте песню…','Скоро появится кнопка.'],
-    question:['Знаете продолжение?', 'Первый отвечает вслух.'],
+    question:tried ? ['Ход у других','Снова можно будет нажать на следующей песне.']
+      : [blocked.length ? 'Кто перехватит?' : 'Знаете продолжение?', 'Первый отвечает вслух.'],
     answering:[self ? 'Ваша очередь!' : 'Отвечает ' + singer?.name, self ? 'Спойте или скажите продолжение.' : 'Тихо, идёт запись альбома!'],
     result:[won ? (self ? 'Вам +1!' : singer?.name + ' +1') : 'Поём вместе!', 'Слушаем продолжение.'],
     final:[player.place && player.place <= 3 ? player.place + ' место!' : player.award, 'Итоги концерта']
