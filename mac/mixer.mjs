@@ -20,37 +20,57 @@ const playlistButton = '[class*="PageHeaderPlaylist_mainControls"] button[aria-l
 export async function connectMixer(show, player, showURL, playlistURL) {
   let base, quiet = false, ramp, timer, stopped = false
   const isShow = () => show.url().split(/[?#]/)[0] === showURL.split(/[?#]/)[0]
-  const isPlaylist = () => playlistURL && !player.isClosed() &&
-    player.url().split(/[?#]/)[0] === playlistURL.split(/[?#]/)[0] && new URL(playlistURL).origin === playerOrigin
+  const isPlaylist = (tab = player) => playlistURL && !tab.isClosed() &&
+    tab.url().split(/[?#]/)[0] === playlistURL.split(/[?#]/)[0] && new URL(playlistURL).origin === playerOrigin
   let started = false, connecting = false
+
+  async function ensurePlaylist() {
+    if (!playlistURL || new URL(playlistURL).origin !== playerOrigin) return false
+    if (isPlaylist()) return true
+    const existing = show.context().pages().find(isPlaylist)
+    if (existing) {
+      player = existing
+      started = false
+      return true
+    }
+    // Leave sign-in and unrelated tabs untouched.
+    if (!player.isClosed() && !['about:blank','chrome-error://chromewebdata/'].includes(player.url())) return false
+    started = false
+    if (player.isClosed()) {
+      player = await show.context().newPage()
+      if (stopped || !isShow()) return false
+      await show.bringToFront()
+    }
+    await player.goto(playlistURL,{waitUntil:'domcontentloaded',timeout:12000})
+    return isPlaylist()
+  }
+
+  const buttons = new Map([
+    ['previous', 'Предыдущая песня'], ['next', 'Следующая песня'],
+    ['pause', 'Пауза'], ['play', 'Воспроизведение']
+  ])
   await show.exposeBinding('mandarinMusic', async ({frame}, command) => {
     if (frame !== show.mainFrame() || !isShow() || stopped || connecting) return false
-    if (command === 'connect') {
-      if (!playlistURL || new URL(playlistURL).origin !== playerOrigin) return false
-      // Do not navigate away from login or an unrelated page.
-      if (!player.isClosed() && !isPlaylist() && !['about:blank','chrome-error://chromewebdata/'].includes(player.url())) return false
-      connecting = true
-      try {
-        if (player.isClosed()) player = await show.context().newPage()
-        started = false
-        await player.goto(playlistURL,{waitUntil:'domcontentloaded',timeout:12000})
-        return isPlaylist()
-      } finally {
-        connecting = false
-        if (isShow()) await show.bringToFront()
+    if (command !== 'connect' && !buttons.has(command)) return false
+    connecting = true
+    try {
+      if (command === 'connect' || command === 'play') {
+        if (!await ensurePlaylist()) return false
+        if (command === 'connect') return true
+        if (await player.locator(bar + ' button[aria-label="Пауза"]').isVisible()) return true
       }
+      if (!isPlaylist() || (!started && command !== 'play')) return false
+      const first = command === 'play' && !started
+      const button = player.locator(first ? playlistButton : bar + ' button[aria-label="' + buttons.get(command) + '"]')
+      if (first) await button.waitFor({state:'visible',timeout:12000})
+      if (stopped || !isShow() || !isPlaylist() || await button.count() !== 1 || !await button.isVisible()) return false
+      await button.click({timeout:1800})
+      return true
+    } catch {
+      return false
+    } finally {
+      connecting = false
     }
-    if (!isPlaylist()) return false
-    const buttons = new Map([
-      ['previous', 'Предыдущая песня'], ['next', 'Следующая песня'],
-      ['pause', 'Пауза'], ['play', 'Воспроизведение']
-    ])
-    if (!buttons.has(command)) return false
-    const first = command === 'play' && !started
-    if (!started && command !== 'play') return false
-    const button = player.locator(first ? playlistButton : bar + ' button[aria-label="' + buttons.get(command) + '"]')
-    if (await button.count() !== 1 || !await button.isVisible() || !isPlaylist()) return false
-    return button.click({timeout:1800}).then(() => true, () => false)
   })
   const adjust = level => {
     if (player.isClosed() || !player.url().startsWith(playerOrigin + '/')) return null
@@ -103,7 +123,7 @@ export async function connectMixer(show, player, showURL, playlistURL) {
         if (!status) return
         const text = transport ? (available ? 'Яндекс Музыка' : 'Яндекс Музыка · для регулировки громкости разверните Chrome') :
           available ? 'Яндекс Музыка · запускайте песни во второй вкладке. Приглушение подключено.' :
-          'Регулятор Яндекса недоступен. Разверните окно Chrome и проверьте вторую вкладку. Если закрыли её, перезапустите приложение.'
+          'Регулятор Яндекса недоступен. Разверните окно Chrome и проверьте вторую вкладку. Если вкладка закрыта, нажмите «Подключить Яндекс Музыку» на пульте.'
         if (status.textContent !== text) status.textContent = text
         status.dispatchEvent(new CustomEvent('transport',{detail:transport}))
         const bg = document.getElementById('bg-level')

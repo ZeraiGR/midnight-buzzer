@@ -157,6 +157,9 @@ test('A narrow player without a volume slider can start and pause the playlist a
   await music.close()
   await phone.click('[data-id=yandex-connect]')
   await expect(phone.locator('[data-id=yandex-play]')).toBeVisible()
+  expect(context.pages().filter(p => p.url() === playlist)).toHaveLength(1)
+  await phone.click('[data-id=yandex-play]')
+  await expect(phone.locator('[data-id=yandex-pause]')).toBeVisible()
   await expect(phone.locator('#title')).toHaveText('Битва поколений')
   await phone.close()
 })
@@ -169,4 +172,43 @@ test('An unrelated tab cannot be adjusted', async ({page,context,baseURL}) => {
   await expect(page.locator('#external-music')).toContainText('недоступен')
   await page.evaluate(() => window.mandarinMix(true))
   await expect(other.locator('input')).toHaveValue('0.82')
+})
+
+test('Play restores a closed tab and connect reuses a reopened playlist in the show profile', async ({page,context,baseURL}) => {
+  const playlist = 'https://music.yandex.ru/playlists/reopen'
+  let loads = 0
+  await context.route(playlist,route => {
+    loads++
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`
+      <section class="PlayerBarMobile_root"><button id="toggle" aria-label="Воспроизведение">▶</button></section>
+      <script>
+        setTimeout(() => {
+          document.body.insertAdjacentHTML('beforeend','<div class="PageHeaderPlaylist_mainControls"><button aria-label="Воспроизведение">▶</button></div>')
+          document.onclick = () => { toggle.ariaLabel = 'Пауза' }
+        },250)
+      </script>`})
+  })
+  const music = await context.newPage()
+  await music.goto(playlist)
+  await connectMixer(page,music,new URL('/example.html',baseURL).href,playlist)
+  await page.goto('/example.html')
+  await music.close()
+  const send = command => page.evaluate(cmd => window.mandarinMusic(cmd),command)
+  expect(await send('unknown')).toBe(false)
+  expect(await send('pause')).toBe(false)
+  expect(context.pages()).toHaveLength(1)
+  const attempts = await Promise.all([send('play'),send('play')])
+  expect(attempts).toContain(true)
+  expect(context.pages()).toHaveLength(2)
+  const restored = context.pages().find(p => p !== page)
+  await expect(restored.locator('#toggle')).toHaveAttribute('aria-label','Пауза')
+  expect(await send('connect')).toBe(true)
+  expect(loads).toBe(2)
+  await restored.close()
+  const manual = await context.newPage()
+  await manual.goto(playlist + '#now')
+  expect(await send('connect')).toBe(true)
+  expect(context.pages()).toHaveLength(2)
+  expect(loads).toBe(3)
+  await expect(manual).toHaveURL(playlist + '#now')
 })
