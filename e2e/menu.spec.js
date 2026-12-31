@@ -132,8 +132,8 @@ test('Five contests, alternating turns and a local music clip', async ({page}) =
     'Я умею шевелить ушами.',
     'В школе я подделывал подписи родителей.'
   ])
-  await expect(page.locator('#next')).toBeInViewport({ratio:1})
-  await expect(page.locator('#next')).toBeDisabled()
+  await expect(page.locator('#secret-start')).toBeInViewport({ratio:1})
+  await expect(page.locator('#secret-start')).toBeDisabled()
   await page.click('#back')
   await page.click('#open-player')
   await page.click('#settings > summary')

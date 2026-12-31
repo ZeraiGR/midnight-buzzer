@@ -98,6 +98,9 @@ let mode, index, secretClient, secretState
 const invite = el('secret-invite')
 const link = invite.querySelector('a')
 
+const startSecrets = el('secret-start')
+startSecrets.onclick = () => secretClient.send({type:'start'})
+
 function openSecrets() {
   secretState = null
   link.hidden = true
@@ -124,8 +127,11 @@ function showSecrets() {
   invite.hidden = !collect
   el('solution').hidden = !revealed
   el('solution').textContent = revealed ? state.author : ''
-  next.hidden = !collect && !revealed
-  next.disabled = false
+  startSecrets.hidden = !collect
+  startSecrets.disabled = !collect || !state?.received || state.received !== state.total
+  startSecrets.title = state?.received < state?.total
+    ? 'Ждём остальные записки. Кто не участвует, может закрыть пустую форму.' : ''
+  next.hidden = collect ? index >= 0 : !revealed
   reveal.hidden = collect || revealed
   reveal.textContent = 'Раскрыть'
   presenter.set(revealed ? null : partyLine('secret',collect ? index : 1))
@@ -133,8 +139,7 @@ function showSecrets() {
     el('tag').textContent = 'Как играть'
     el('title').textContent = index < 0 ? rules.secret[0] : 'Примеры записок'
     el('text').textContent = index < 0 ? secretRule : ''
-    next.textContent = index < 0 ? rules.secret[2] : 'Начать расследование'
-    next.disabled = index === 0 && (!state?.received || state.received !== state.total)
+    next.textContent = rules.secret[2]
     if (state) {
       if (state.qr && link.hidden) {
         link.href = state.invite
@@ -161,7 +166,8 @@ function closeSecrets() {
   invite.hidden = examples.hidden = true
   link.removeAttribute('href')
   link.querySelector('img').removeAttribute('src')
-  el('next').disabled = el('next').hidden = false
+  startSecrets.hidden = startSecrets.disabled = true
+  el('next').hidden = false
   el('solution').textContent = el('text').textContent = ''
 }
 
@@ -238,7 +244,7 @@ el('back').onclick = () => {
 }
 el('next').onclick = () => {
   if (mode === 'secret' && index === 0 && secretState) {
-    if (secretState.phase === 'collect') return secretClient.send({type:'start'})
+    if (secretState.phase !== 'revealed') return
     if (secretState.number === secretState.total) return back()
     return secretClient.send({type:'next'})
   }
