@@ -119,12 +119,17 @@ function controls(show, musicHelp) {
     view.title = $('title').textContent
     view.subtitle = $('tag').textContent
     view.body = ($('solution').hidden ? $('text') : $('solution')).textContent
+    if (document.body.dataset.scene === 'secret') {
+      view.noVoice = voice.disabled
+      if (!$('secret-invite').hidden) view.subtitle = $('secret-count').textContent
+      if ($('feedback').textContent) view.body = $('feedback').textContent
+    }
     const notice = show.notice()
     if (notice) view.answer = notice
     // The paired screen hides these controls with CSS. The slide still owns their state.
     const reveal = $('reveal'), next = $('next')
     if (!reveal.hidden) action('reveal',reveal.textContent,() => reveal.click(),'main')
-    action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
+    if (!next.hidden && !next.disabled) action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
     if (!$('meme').hidden && !$('meme-replay').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
     if (!$('song-video').hidden) action('repeat','Повторить клип',() => $('song-replay').click())
     if (show.available()) action('previous','Назад',show.run,'quiet')
@@ -227,6 +232,9 @@ export function setupRemote(trigger, show) {
     return handlers
   }
 
+  document.getElementById('secret-invite')?.addEventListener('secret-state', () => {
+    if (online) sync()
+  })
   document.getElementById('chorus')?.addEventListener('chorus-state', () => {
     if (online) sync()
   })

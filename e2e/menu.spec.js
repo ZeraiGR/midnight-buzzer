@@ -117,7 +117,8 @@ test('Five contests, alternating turns and a local music clip', async ({page}) =
     await page.click('#next')
   }
   await page.click('[data-game=secret]')
-  await expect(page.locator('#text')).toHaveText('Запишите по одному забавному факту о себе без имени и сложите записки в шляпу.')
+  await expect(page.locator('#text')).toContainText('Сканируйте QR-код')
+  await expect(page.locator('#secret-invite img')).toBeVisible()
   await expect(page.locator('#secret-examples')).toBeHidden()
   await page.getByRole('button',{name:'Показать примеры'}).click()
   await expect(page.locator('#text')).toBeHidden()
@@ -130,9 +131,7 @@ test('Five contests, alternating turns and a local music clip', async ({page}) =
     'В школе я подделывал подписи родителей.'
   ])
   await expect(page.locator('#next')).toBeInViewport({ratio:1})
-  await page.click('#next')
-  await expect(page.locator('#secret-examples')).toBeHidden()
-  await expect(page.locator('#text')).toContainText('записку')
+  await expect(page.locator('#next')).toBeDisabled()
   await page.click('#back')
   await page.click('#open-player')
   await page.click('#settings > summary')
@@ -240,4 +239,12 @@ test('Chorus pairs two singers with the show and the host phone', async ({page,b
   await remote.click('#home')
   await expect(page.locator('main')).toBeVisible()
   for (const guest of [...guests,remote]) await guest.close()
+})
+
+test('Countdown omits zero days during the last day', async ({page}) => {
+  await page.clock.setFixedTime(new Date(2026,11,30,20,15,32))
+  await page.goto('/example.html')
+  await expect(page.locator('time')).toHaveText('До Нового года 1 дн. 03:44:28')
+  await page.clock.setFixedTime(new Date(2026,11,31,20,15,32))
+  await expect(page.locator('time')).toHaveText('До Нового года 03:44:28')
 })

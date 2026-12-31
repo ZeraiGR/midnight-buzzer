@@ -1,3 +1,4 @@
+import { connect } from './client.js'
 import { openChorus, closeChorus, restChorus } from './chorus.js'
 import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
@@ -39,8 +40,9 @@ function tick() {
   const seconds = Math.ceil((new Date(now.getFullYear()+1, 0, 1) - now)/1000)
   const clock = [Math.floor(seconds/3600)%24, Math.floor(seconds/60)%60, seconds%60]
   if (!rest.hidden) restClock(now)
-  document.querySelector('time').textContent = 'До Нового года ' + Math.floor(seconds/86400) +
-    ' дн. ' + clock.map(n => String(n).padStart(2,'0')).join(':')
+  const days = Math.floor(seconds/86400)
+  document.querySelector('time').textContent = 'До Нового года ' + (days ? days + ' дн. ' : '') +
+    clock.map(n => String(n).padStart(2,'0')).join(':')
 }
 tick()
 setInterval(tick, 1000)
@@ -92,13 +94,83 @@ for (const text of secretExamples) {
   item.textContent = text
   examples.append(item)
 }
-let mode, index
+let mode, index, secretClient, secretState
+const invite = el('secret-invite')
+const link = invite.querySelector('a')
+
+function openSecrets() {
+  secretState = null
+  link.hidden = true
+  el('secret-count').textContent = 'Подключаемся…'
+  const error = message => { el('feedback').textContent = message }
+  secretClient = connect(state => {
+    if (state.phase === 'final') return back()
+    secretState = state
+    if (state.phase !== 'collect') index = 0
+    el('feedback').textContent = ''
+    showSecrets()
+  },error, online => {
+    if (!online) error('Подключаемся…')
+  },'secret')
+  secretClient.send({type:'create'})
+}
+
+function showSecrets() {
+  const state = secretState
+  const collect = !state || state.phase === 'collect'
+  const revealed = state?.phase === 'revealed'
+  const next = el('next'), reveal = el('reveal')
+  examples.hidden = !collect || index < 0
+  invite.hidden = !collect
+  el('solution').hidden = !revealed
+  el('solution').textContent = revealed ? state.author : ''
+  next.hidden = !collect && !revealed
+  next.disabled = false
+  reveal.hidden = collect || revealed
+  reveal.textContent = 'Раскрыть'
+  presenter.set(revealed ? null : partyLine('secret',collect ? index : 1))
+  if (collect) {
+    el('tag').textContent = 'Как играть'
+    el('title').textContent = index < 0 ? rules.secret[0] : 'Примеры записок'
+    el('text').textContent = index < 0 ? secretRule : ''
+    next.textContent = index < 0 ? rules.secret[2] : 'Начать расследование'
+    next.disabled = index === 0 && (!state?.received || state.received !== state.total)
+    if (state) {
+      if (state.qr && link.hidden) {
+        link.href = state.invite
+        link.querySelector('img').src = state.qr
+        link.hidden = false
+      }
+      el('secret-count').textContent = state.total
+        ? 'Получено ' + state.received + ' из ' + state.total
+        : 'Ждём участников…'
+    }
+  } else {
+    el('tag').textContent = 'Секрет ' + state.number + ' из ' + state.total
+    el('title').textContent = revealed ? 'Вот кто это был!' : 'Чей это секрет?'
+    el('text').textContent = state.text
+    next.textContent = state.number === state.total ? 'К конкурсам' : 'Следующий секрет'
+  }
+  invite.dispatchEvent(new Event('secret-state'))
+}
+
+function closeSecrets() {
+  secretClient.send({type:'finish'})
+  secretClient.close()
+  secretClient = secretState = null
+  invite.hidden = examples.hidden = true
+  link.removeAttribute('href')
+  link.querySelector('img').removeAttribute('src')
+  el('next').disabled = el('next').hidden = false
+  el('solution').textContent = el('text').textContent = ''
+}
+
 setupRemote(el('pair-start'), {
   controlMusic,
   setRest,
   setVideoEditor,
   notice: () => mode === 'songs' ? el('feedback').textContent || songNotice(index) : '',
-  available: () => !stage.hidden && index >= 0,
+  available: () => !stage.hidden && index >= 0 && (mode !== 'secret' || !invite.hidden),
   run: () => { index--; showRound() }
 })
 
@@ -108,6 +180,7 @@ function stopMusic() {
 }
 
 function back() {
+  if (secretClient) closeSecrets()
   if (!elChorus.hidden) closeChorus()
   stopMusic()
   presenter.set(partyLine(results.hidden ? 'menu' : 'scores'))
@@ -119,30 +192,20 @@ function back() {
 
 function showRound() {
   stopMusic()
+  if (mode === 'secret') return showSecrets()
   const [title, intro, start] = rules[mode]
-  const count = mode === 'songs' ? songs.length : mode === 'generations' ? generations.length : 2
+  const count = mode === 'songs' ? songs.length : generations.length
   if (index >= count) return back()
   presenter.set(partyLine(mode, index))
   el('solution').hidden = true
-  el('reveal').hidden = index < 0 || mode === 'secret'
+  el('reveal').hidden = index < 0
   el('reveal').textContent = 'Показать ответ'
   el('next').textContent = index < 0 ? start : index + 1 === count ? 'К конкурсам' : 'Дальше'
   el('tag').textContent = index < 0 ? 'Как играть' : (index+1) + ' из ' + count
   el('title').textContent = title
   el('text').textContent = intro
-  examples.hidden = mode !== 'secret' || index !== 0
-  if (!examples.hidden) {
-    el('tag').textContent = ''
-    el('title').textContent = 'Примеры записок'
-    el('text').textContent = ''
-    el('next').textContent = 'Начать расследование'
-    return
-  }
   if (index < 0) return
-  if (mode === 'secret') {
-    el('tag').textContent = 'Передайте шляпу ведущему'
-    el('text').textContent = 'Вытяните записку и прочитайте её вслух. После догадок автор признаётся и рассказывает подробности. Повторяйте, пока шляпа не опустеет.'
-  } else if (mode === 'generations') {
+  if (mode === 'generations') {
     const [word, , answer] = generations[index]
     el('tag').textContent += index % 2 ? ' · Молодые' : ' · Вечно молодые'
     el('title').textContent = word
@@ -163,6 +226,7 @@ function startRound(game, first = -1) {
   mode = game
   enterContest(mode)
   index = first
+  if (mode === 'secret') openSecrets()
   showRound()
 }
 for (const button of menu.querySelectorAll('[data-game]')) {
@@ -173,10 +237,16 @@ el('back').onclick = () => {
   frame.contentWindow.postMessage({type:'mandarin.requestMenu', version:1}, game.origin)
 }
 el('next').onclick = () => {
+  if (mode === 'secret' && index === 0 && secretState) {
+    if (secretState.phase === 'collect') return secretClient.send({type:'start'})
+    if (secretState.number === secretState.total) return back()
+    return secretClient.send({type:'next'})
+  }
   index++
   showRound()
 }
 el('reveal').onclick = () => {
+  if (mode === 'secret') return secretClient.send({type:'reveal'})
   presenter.set(partyLine(mode, index, true))
   el('solution').hidden = false
   el('reveal').hidden = true

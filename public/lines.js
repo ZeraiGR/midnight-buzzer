@@ -7,7 +7,7 @@ export const chorusRules = [
 ]
 export const chorusIntro = {id:'chorus-rules', text:'А дальше хором! ' + chorusRules.join(' ') + ' Слух иметь необязательно. Главное, чтобы соседи не возражали.'}
 
-export const secretRule = 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу.'
+export const secretRule = 'Сканируйте QR-код. Введите имя и один забавный факт о себе. Имя пока останется в тайне. Будем угадывать, чей это секрет!'
 export const secretExamples = [
   'В детстве я пытался продать собственного брата.',
   'Я тайно репетирую интервью, когда принимаю душ.',
@@ -62,7 +62,7 @@ export function partyLine(mode, index = -1, answer = false) {
   if (mode === 'secret') {
     if (index < 0) return line('secret-rule', secretRule)
     if (index === 0) return line('secret-notes', secretExamples.join(' '))
-    return line('secret-draw', 'Вытяните записку и прочитайте вслух. Все угадывают, автор признаётся последним. Почерк экспертизе не подлежит.', true)
+    return line('secret-draw', 'Чей это секрет? Обсуждайте, стройте версии. Автору разрешается делать удивлённое лицо.', true)
   }
   if (mode === 'generations') {
     if (index < 0) return line('words-intro-20', 'Битва поколений. Молодые и вечно молодые, объясняйте слова друг друга. У каждой команды десять ходов. Смотрите на мем и угадывайте значение слова. Подсматривать в телефон запрещено. В потолок можно.', true)

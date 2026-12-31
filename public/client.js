@@ -1,6 +1,3 @@
-const sessionKey = 'mandarin:' + location.pathname
-const invited = new URLSearchParams(location.search).get('room')
-
 function announce(state, event) {
   if (parent === window || state.role !== 'host') return
   const scores = state.players.map(({ name, score }) => ({ name, score }))
@@ -8,7 +5,11 @@ function announce(state, event) {
     state.parent || location.origin)
 }
 
-export function connect(onState, onError, onStatus) {
+export function connect(onState, onError, onStatus, mode) {
+  const secret = mode === 'secret'
+  const sessionKey = 'mandarin:' + location.pathname + (secret ? ':secret' : '')
+  const invited = secret ? (location.pathname.endsWith('/secret.html') && location.hash.slice(1))
+    : new URLSearchParams(location.search).get('room')
   let session = JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
   if (invited && (session?.code !== invited || session?.role === 'host')) session = null
   let socket, timer, last, pendingEntry, ready = false, delay = 400
@@ -18,7 +19,7 @@ export function connect(onState, onError, onStatus) {
     clearTimeout(timer)
     const ws = socket = new WebSocket(url)
     ws.onopen = () => {
-      if (session) ws.send(JSON.stringify({type:'resume', code:session.code, token:session.token}))
+      if (session) ws.send(JSON.stringify({type:'resume', mode, code:session.code, token:session.token}))
       else {
         onStatus(ready = true)
         if (pendingEntry) ws.send(JSON.stringify(pendingEntry))
@@ -29,16 +30,21 @@ export function connect(onState, onError, onStatus) {
       const { token, ...state } = JSON.parse(event.data)
       if (state.type === 'expired' && session) {
         sessionStorage.removeItem(sessionKey)
+        if (secret) {
+          session = null
+          return onError(state.message)
+        }
         location.replace(location.pathname)
         return
       }
       if (state.type !== 'state') return onError(state.message)
       session = { code:state.code, role:state.role, token }
-      sessionStorage.setItem(sessionKey, JSON.stringify(session))
+      if (secret && state.phase === 'final') sessionStorage.removeItem(sessionKey)
+      else sessionStorage.setItem(sessionKey, JSON.stringify(session))
       delay = 400
       onStatus(ready = true)
       onState(state)
-      if (state.phase !== last?.phase) {
+      if (!secret && state.phase !== last?.phase) {
         if (state.phase === 'final') announce(state, 'finished')
         if (state.phase === 'board' && last?.phase === 'lobby') announce(state, 'started')
       }
@@ -62,7 +68,8 @@ export function connect(onState, onError, onStatus) {
       sessionStorage.removeItem(sessionKey)
     },
     send(msg) {
-      if (session && msg.type === 'create' && msg.mode === 'chorus') return
+      if (session && (msg.type === 'create' || (secret && msg.type === 'join'))) return
+      if (secret) msg = {...msg,mode}
       if (!session && !ready && ['create', 'join'].includes(msg.type)) {
         pendingEntry = msg
         onStatus(false)

@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import QRCode from 'qrcode'
 import { createGame, createChorus, apply, view } from './game.js'
+import { secretRooms } from './secrets.js'
 import { remoteControl } from './remote.js'
 
 const ttl = 12 * 60 * 60 * 1000
@@ -76,6 +77,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
     sendFile(req, res, files.get(asset))
   })
   const remote = remoteControl()
+  const secrets = secretRooms()
   const sockets = new WebSocketServer({noServer:true, maxPayload:8192})
   server.on('upgrade', (req, stream, head) => {
     const entry = alternate && req.headers.origin === alternate.origin ? alternate : base
@@ -148,6 +150,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
       if (data.length > 2048 && ws.remote?.screen !== ws) return ws.close(1009)
       try {
         const msg = JSON.parse(data)
+        if (ws.secret || (!ws.actor && !ws.remote && msg?.mode === 'secret')) return secrets.handle(ws,msg,origin)
         if (!ws.actor && (ws.remote || msg?.type?.startsWith?.('remote.'))) return remote(ws, msg, origin)
         handle(ws, msg, origin)
       }
@@ -160,6 +163,7 @@ export function serve({ dbPath = ':memory:', publicUrl, alternateUrl, parentOrig
   expire.run(Date.now()-ttl)
   const timer = setInterval(() => {
     expire.run(Date.now()-ttl)
+    secrets.expire()
     for (const ws of sockets.clients) {
       if (!ws.alive) ws.terminate()
       else { ws.alive = false; ws.ping() }
