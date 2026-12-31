@@ -8,7 +8,7 @@ import { importHints, importSongVideos } from './import-hints.mjs'
 
 const [site, playlist, directory] = process.argv.slice(2)
 const showURL = new URL('/example.html',site)
-if (/^#word=(1|3|5|7|9|11|13)$/.test(new URL(site).hash)) showURL.hash = new URL(site).hash
+if (/^#word=(1|3|5|7|9|11|13|1[5-9]|20)$/.test(new URL(site).hash)) showURL.hash = new URL(site).hash
 const musicURL = playlist === '-' ? null : new URL(playlist)
 if (showURL.protocol !== 'https:' || (musicURL && (musicURL.origin !== 'https://music.yandex.ru' ||
     !musicURL.pathname.startsWith('/playlists/')))) throw Error('Проверьте адреса шоу и плейлиста')

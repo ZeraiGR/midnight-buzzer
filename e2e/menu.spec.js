@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { generations, mainWords } from '../public/rounds.js'
+import { generations } from '../public/rounds.js'
 import { stubHints } from './hint-player.js'
 
 // Use silence to exercise the media element without any song or network requests.
@@ -27,11 +27,11 @@ test('No external players or source links on any main card', async ({page}) => {
   page.on('request',req => { if (/youtube|ytimg|googlevideo/.test(req.url())) external.push(req.url()) })
   await page.goto('/example.html')
   await page.click('[data-game=generations]')
-  for (let i=0; i<mainWords; i++) {
+  for (let i=0; i<generations.length; i++) {
     await page.click('#next')
-    await expect(page.locator('#hint-image')).toBeVisible()
+    await expect(page.locator(i < 14 ? '#hint-image' : '#meme video')).toBeVisible()
     await expect(page.locator('#meme iframe,#meme a')).toHaveCount(0)
-    await expect(page.locator('#meme-replay')).toBeHidden()
+    await expect(page.locator('#meme-replay')).toBeVisible({visible:i >= 14})
     await expect(page.locator('#solution')).toBeHidden()
   }
   expect(external).toEqual([])
@@ -90,11 +90,12 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
   await expect(page.locator('[data-game]')).toHaveCount(4)
   await expect(page.locator('time')).toContainText('До Нового года')
   await page.click('[data-game=generations]')
-  await expect(page.locator('#text')).toContainText('по 7 ходов')
-  expect(generations).toHaveLength(24)
-  expect(generations.slice(0,mainWords).map(([word]) => word)).toEqual([
+  await expect(page.locator('#text')).toContainText('по 10 ходов')
+  expect(generations).toHaveLength(20)
+  expect(generations.map(([word]) => word)).toEqual([
     'Краш','Халтурщик','Душнила','Лабать','Флексить','Хапуга','Заскамить',
-    'Сачковать','Кринж','Патлы','Вайб','Тунеядец','Флексить едой','Пижон'
+    'Сачковать','Кринж','Патлы','Вайб','Тунеядец','Флексить едой','Пижон',
+    'Прайм','Фарцовщик','Сигма','Авоська','Рофл','Несун'
   ])
   await page.click('#next')
   for (const [i, [word, hint, answer]] of generations.entries()) {
@@ -103,7 +104,7 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
     await expect(page.locator('#text')).toBeEmpty()
     await expect(page.locator('#solution')).toBeHidden()
     await expect(page.locator('#meme')).toBeVisible()
-    if (i < mainWords) {
+    if (i < 14) {
       const file = String(i+1).padStart(2,'0') + (i === 3 ? '.png' : '.jpg')
       await expect(page.locator('#hint-image')).toHaveAttribute('src','./word-hints/'+file)
       await expect(page.locator('#hint-image')).toBeVisible()
@@ -112,8 +113,8 @@ test('Four contests, alternating turns and a local music clip', async ({page}) =
     await page.click('#reveal')
     await expect(page.locator('#solution')).toBeVisible()
     await expect(page.locator('#solution')).toHaveText(answer)
-    if (i === mainWords-1) await expect(page.locator('#next')).toHaveText('К конкурсам')
-    await page.click(i === mainWords-1 ? '#bonus' : '#next')
+    await expect(page.locator('#next')).toHaveText(i === 19 ? 'К конкурсам' : 'Дальше')
+    await page.click('#next')
   }
   await page.click('[data-game=secret]')
   await page.click('#next')

@@ -1,4 +1,4 @@
-import { generations, mainWords, songs } from './rounds.js'
+import { generations, songs } from './rounds.js'
 import { createSpeaker } from './speaker.js'
 
 const el = id => document.getElementById(id)
@@ -413,7 +413,7 @@ export function showMeme(index) {
   el('meme-error').textContent = ''
   hintStorage.textContent = local ? 'Локальная подсказка' : ''
   const image = el('hint-image')
-  const still = local ? local.image : index < mainWords
+  const still = local ? local.image : !generations[index][1].startsWith('./memes/')
   el('meme-replay').hidden = video.hidden = still
   image.hidden = !still
   image.onload = image.onerror = video.onloadeddata = video.onerror = null

@@ -3,7 +3,7 @@ import { stubHints, seedVideo } from './hint-player.js'
 import { connectRest } from '../mac/rest.mjs'
 import { copyFile } from 'node:fs/promises'
 import { importSongVideos } from '../mac/import-hints.mjs'
-import { songs } from '../public/rounds.js'
+import { generations, songs } from '../public/rounds.js'
 import { connectFullscreen } from '../mac/fullscreen.mjs'
 
 test.beforeEach(async ({page}) => stubHints(page))
@@ -23,6 +23,28 @@ async function pair(page, phone, manual = false) {
   expect(new URL(phone.url()).hash).toBe('')
   return url
 }
+
+test('Phone advances through 20 words and returns to the menu after the last answer', async ({page,browser}) => {
+  const phone = await browser.newPage()
+  await page.goto('/example.html')
+  await pair(page,phone)
+  await phone.click('[data-id=generations]')
+  for (const [i,[word]] of generations.entries()) {
+    await phone.click('[data-id=next]')
+    await expect(phone.locator('#title')).toHaveText(word)
+    await expect(page.locator('#tag')).toContainText((i+1) + ' из 20')
+    if (i === 13 || i === 19) {
+      await phone.click('[data-id=reveal]')
+      await expect(page.locator('#solution')).toBeVisible()
+      await expect(phone.locator('[data-id=bonus]')).toHaveCount(0)
+    }
+  }
+  await expect(phone.locator('[data-id=next]')).toHaveText('К конкурсам')
+  await phone.click('[data-id=next]')
+  await expect(phone.locator('[data-id=generations]')).toBeVisible()
+  await expect(page.locator('main')).toBeVisible()
+  await phone.close()
+})
 
 test('Fullscreen follows the TV, desktop and remote without resetting the word', async ({page,browser,baseURL}) => {
   const phone = await browser.newPage({viewport:{width:360,height:720}})

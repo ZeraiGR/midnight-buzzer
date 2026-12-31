@@ -1,4 +1,4 @@
-import { generations, mainWords, songs } from './rounds.js'
+import { generations, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine } from './lines.js'
 import { restMode, restClock } from './rest.js'
@@ -73,7 +73,7 @@ window.addEventListener('message', ({origin, source, data}) => {
 const el = id => document.getElementById(id)
 const stage = document.querySelector('article')
 const rules = {
-  generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 7 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
+  generations: ['Битва поколений', 'Разделитесь на «Молодых» и «Вечно молодых». У каждой команды по 10 ходов. Смотрите на мем и объясняйте слово. Потом откройте ответ. Гуглить запрещено. Уверенно нести чушь разрешается.', 'Начать битву'],
   secret: ['Чей это секрет?', 'Запишите по одному забавному факту о себе без имени и сложите записки в шляпу. Например, «Я тайно репетирую интервью в душе».', 'Начать расследование'],
   songs: ['Угадай песню по описанию', 'Угадайте песню по описанию ведущего. Когда все назовут свои версии, нажмите «Показать ответ». У вас будет 30 секунд, чтобы спеть вместе!', 'Поехали!']
 }
@@ -104,12 +104,10 @@ function back() {
 function showRound() {
   stopMusic()
   const [title, intro, start] = rules[mode]
-  const extra = mode === 'generations' && index >= mainWords
-  const count = mode === 'songs' ? songs.length : mode === 'generations' ? (extra ? generations.length : mainWords) : 1
+  const count = mode === 'songs' ? songs.length : mode === 'generations' ? generations.length : 1
   if (index >= count) return back()
   presenter.set(partyLine(mode, index))
   el('solution').hidden = true
-  el('bonus').hidden = true
   el('reveal').hidden = index < 0 || mode === 'secret'
   el('reveal').textContent = 'Показать ответ'
   el('next').textContent = index < 0 ? start : index + 1 === count ? 'К конкурсам' : 'Дальше'
@@ -122,7 +120,6 @@ function showRound() {
     el('text').textContent = 'Вытяните записку и прочитайте её вслух. После догадок автор признаётся и рассказывает подробности. Повторяйте, пока шляпа не опустеет.'
   } else if (mode === 'generations') {
     const [word, , answer] = generations[index]
-    if (extra) el('tag').textContent = 'Бонус · ' + (index + 1 - mainWords) + ' из ' + (count - mainWords)
     el('tag').textContent += index % 2 ? ' · Молодые' : ' · Вечно молодые'
     el('title').textContent = word
     el('text').textContent = ''
@@ -152,12 +149,6 @@ el('back').onclick = () => {
   frame.contentWindow.postMessage({type:'mandarin.requestMenu', version:1}, game.origin)
 }
 el('next').onclick = () => {
-  if (mode === 'generations' && index === mainWords - 1) return back()
-  index++
-  showRound()
-}
-el('bonus').onclick = () => {
-  if (mode !== 'generations' || index !== mainWords - 1 || el('bonus').hidden) return
   index++
   showRound()
 }
@@ -166,13 +157,12 @@ el('reveal').onclick = () => {
   el('solution').hidden = false
   el('reveal').hidden = true
   if (mode === 'songs') playAnswer(index)
-  if (mode === 'generations' && index === mainWords - 1) el('bonus').hidden = false
 }
 
 const requestedWord = /^#word=(\d{1,2})$/.exec(location.hash)
 if (requestedWord) {
   const first = Number(requestedWord[1]) - 1
-  if (first >= 0 && first < mainWords && first % 2 === 0) {
+  if (first >= 0 && first < generations.length && (first % 2 === 0 || generations[first][1].startsWith('./memes/'))) {
     startRound('generations', first)
   }
 }

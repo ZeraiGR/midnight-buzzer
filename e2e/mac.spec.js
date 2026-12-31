@@ -4,7 +4,7 @@ import { connectMixer } from '../mac/mixer.mjs'
 import { stubHints, seedVideo } from './hint-player.js'
 import { importHints } from '../mac/import-hints.mjs'
 
-test('Named bonus clips follow the word across rounds, including macOS decomposed names', async ({page,baseURL}, info) => {
+test('Named clips follow the word after reordering, including macOS decomposed names', async ({page,baseURL}, info) => {
   const folder = await seedVideo(page,baseURL,info)
   for (const name of ['Прайм','Сигма','Другое','16']) {
     await copyFile(folder+'/01.mp4',folder+'/'+name.normalize('NFD')+'.mp4')

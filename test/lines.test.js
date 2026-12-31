@@ -20,6 +20,16 @@ test('Every prompt and revealed answer has a distinct take', () => {
   assert.equal(ids.size,2*(generations.length + songs.length))
 })
 
+test('New positions keep the recordings for the same words', () => {
+  assert.match(partyLine('generations').text, /десять ходов/)
+  const takes = {Прайм:23, Фарцовщик:18, Сигма:19, Авоська:16, Рофл:21, Несун:22}
+  for (const [word, take] of Object.entries(takes)) {
+    const index = generations.findIndex(([title]) => title === word)
+    assert.equal(partyLine('generations',index).id, 'word-' + take)
+    assert.equal(partyLine('generations',index,true).id, 'word-' + take + '-answer')
+  }
+})
+
 test('The speaker never reads the private answer while judging', () => {
   const current = {id:'sample',category:'Test',points:100,question:'Question?',answer:'SECRET'}
   for (const phase of ['question','answering','result']) {

@@ -117,7 +117,6 @@ function controls(show, musicHelp) {
     const reveal = $('reveal'), next = $('next')
     if (!reveal.hidden) action('reveal',reveal.textContent,() => reveal.click(),'main')
     action('next',next.textContent,() => next.click(),reveal.hidden ? 'main' : '')
-    if (!$('bonus').hidden) action('bonus',$('bonus').textContent,() => $('bonus').click())
     if (!$('meme').hidden && !$('meme-replay').hidden) action('repeat','Повторить мем',() => $('meme-replay').click())
     if (!$('song-video').hidden) action('repeat','Повторить клип',() => $('song-replay').click())
     if (show.available()) action('previous','Назад',show.run,'quiet')
