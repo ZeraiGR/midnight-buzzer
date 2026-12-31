@@ -1,5 +1,5 @@
 import { generations, mainWords, songs } from './rounds.js'
-import { enterContest, leaveRound, playAnswer, showMeme, presenter, setVideoEditor, songNotice } from './media.js'
+import { enterContest, leaveRound, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine } from './lines.js'
 import { setupRemote } from './screen.js'
 
@@ -57,6 +57,7 @@ const rules = {
 }
 let mode, index
 setupRemote(el('pair-start'), {
+  controlMusic,
   setVideoEditor,
   notice: () => mode === 'songs' ? el('feedback').textContent || songNotice(index) : '',
   available: () => !stage.hidden && index >= 0,

@@ -22,9 +22,25 @@ export async function connectMixer(show, player, showURL, playlistURL) {
   const isShow = () => show.url().split(/[?#]/)[0] === showURL.split(/[?#]/)[0]
   const isPlaylist = () => playlistURL && !player.isClosed() &&
     player.url().split(/[?#]/)[0] === playlistURL.split(/[?#]/)[0] && new URL(playlistURL).origin === playerOrigin
-  let started = false
+  let started = false, connecting = false
   await show.exposeBinding('mandarinMusic', async ({frame}, command) => {
-    if (frame !== show.mainFrame() || !isShow() || stopped || !isPlaylist()) return false
+    if (frame !== show.mainFrame() || !isShow() || stopped || connecting) return false
+    if (command === 'connect') {
+      if (!playlistURL || new URL(playlistURL).origin !== playerOrigin) return false
+      // Do not navigate away from login or an unrelated page.
+      if (!player.isClosed() && !isPlaylist() && !['about:blank','chrome-error://chromewebdata/'].includes(player.url())) return false
+      connecting = true
+      try {
+        if (player.isClosed()) player = await show.context().newPage()
+        started = false
+        await player.goto(playlistURL,{waitUntil:'domcontentloaded',timeout:12000})
+        return isPlaylist()
+      } finally {
+        connecting = false
+        if (isShow()) await show.bringToFront()
+      }
+    }
+    if (!isPlaylist()) return false
     const buttons = new Map([
       ['previous', 'Предыдущая песня'], ['next', 'Следующая песня'],
       ['pause', 'Пауза'], ['play', 'Воспроизведение']
@@ -61,6 +77,7 @@ export async function connectMixer(show, player, showURL, playlistURL) {
     }
     const actual = await adjust(value)
     if (stopped || (ramp && current !== ramp)) return
+    if (actual == null) ramp = null
     if (actual != null) {
       if (current && current.start == null) {
         // The user may have moved the player slider since our last idle poll.
@@ -84,14 +101,14 @@ export async function connectMixer(show, player, showURL, playlistURL) {
       await show.evaluate(({available, base, transport}) => {
         const status = document.getElementById('external-music')
         if (!status) return
-        const text = transport ? 'Яндекс Музыка' :
+        const text = transport ? (available ? 'Яндекс Музыка' : 'Яндекс Музыка · для регулировки громкости разверните Chrome') :
           available ? 'Яндекс Музыка · запускайте песни во второй вкладке. Приглушение подключено.' :
           'Регулятор Яндекса недоступен. Разверните окно Chrome и проверьте вторую вкладку. Если закрыли её, перезапустите приложение.'
         if (status.textContent !== text) status.textContent = text
         status.dispatchEvent(new CustomEvent('transport',{detail:transport}))
         const bg = document.getElementById('bg-level')
         if (available && base != null && !bg.matches(':active')) bg.value = Math.round(base * 100)
-      }, {available:actual != null, base, transport:actual != null && state && (started || state.canStart) ? state : null}).catch(() => {})
+      }, {available:actual != null, base, transport:state && (started || state.canStart) ? state : null}).catch(() => {})
     }
     schedule(ramp && actual != null ? 24 : 400)
   }

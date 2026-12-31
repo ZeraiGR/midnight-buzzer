@@ -93,8 +93,10 @@ test('Phone controls the selected playlist through the official UI only', async 
   await phone.goto(await page.getAttribute('#pair a','href'))
   await expect(phone.locator('#track')).toHaveText('Хиты Нового года')
   const toggle = phone.locator('[data-id=toggle-music]')
-  await toggle.click()
+  await expect(phone.locator('#actions button').first()).toHaveText('▶ Включить Яндекс Музыку')
+  await phone.click('[data-id=yandex-play]')
   await expect(toggle).toHaveText('Пауза')
+  await expect(phone.locator('[data-id=yandex-pause]')).toBeVisible()
   await phone.click('[data-id=next-track]')
   await expect.poll(() => music.evaluate(() => commands.length)).toBe(2)
   await phone.click('[data-id=prev-track]')
@@ -107,6 +109,33 @@ test('Phone controls the selected playlist through the official UI only', async 
   expect(await page.evaluate(() => window.mandarinMusic('unknown'))).toBe(false)
   await music.close()
   await expect(phone.locator('#transport')).toBeHidden()
+  await expect(phone.locator('#actions button').first()).toHaveText('Подключить Яндекс Музыку')
+  await phone.close()
+})
+
+test('A narrow player without a volume slider can start and pause the playlist and reconnect', async ({page,context,baseURL,browser}) => {
+  const playlist = 'https://music.yandex.ru/playlists/narrow'
+  await context.route(playlist,route => route.fulfill({contentType:'text/html; charset=utf-8',body:`
+    <div class="PageHeaderPlaylist_mainControls"><button aria-label="Воспроизведение">▶</button></div>
+    <section class="PlayerBarMobile_root"><button id="toggle" aria-label="Воспроизведение">▶</button></section>
+    <script>document.onclick = () => { toggle.ariaLabel = toggle.ariaLabel === 'Пауза' ? 'Воспроизведение' : 'Пауза' }</script>`}))
+  const music = await context.newPage()
+  await music.goto(playlist)
+  await connectMixer(page,music,new URL('/example.html',baseURL).href,playlist)
+  await page.goto('/example.html')
+  const phone = await browser.newPage({viewport:{width:360,height:720}})
+  await page.click('#pair-start')
+  await expect(page.locator('#pair a')).toBeVisible()
+  await phone.goto(await page.getAttribute('#pair a','href'))
+  await phone.click('[data-id=yandex-play]')
+  await expect(music.locator('#toggle')).toHaveAttribute('aria-label','Пауза')
+  await phone.click('[data-id=generations]')
+  await phone.click('[data-id=yandex-pause]')
+  await expect(music.locator('#toggle')).toHaveAttribute('aria-label','Воспроизведение')
+  await music.close()
+  await phone.click('[data-id=yandex-connect]')
+  await expect(phone.locator('[data-id=yandex-play]')).toBeVisible()
+  await expect(phone.locator('#title')).toHaveText('Битва поколений')
   await phone.close()
 })
 

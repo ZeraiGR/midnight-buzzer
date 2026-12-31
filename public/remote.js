@@ -31,7 +31,8 @@ function render(view) {
   el('editor').textContent = view.editor ? 'Вернуть режим зрителя' : 'Режим редактора'
   el('editor').setAttribute('aria-pressed',String(!!view.editor))
   if (view.audio) {
-    el('track').textContent = view.audio.track || 'Добавьте плейлист на общем экране.'
+    el('track').textContent = view.audio.track || (view.actions.some(item => item.id === 'yandex-connect')
+      ? 'Подключите Яндекс Музыку кнопкой вверху.' : 'Добавьте плейлист на общем экране.')
     el('transport').hidden = !view.audio.track
     document.querySelector('[data-id="toggle-music"]').textContent = view.audio.paused ? 'Играть' : 'Пауза'
     for (const id of ['background','effects']) {

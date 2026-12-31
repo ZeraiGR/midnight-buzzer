@@ -43,7 +43,7 @@ function setEditor(show, enabled) {
 }
 
 // Build the phone's buttons and their local handlers together. Never execute selectors from a phone.
-function controls(show) {
+function controls(show, musicHelp) {
   const handlers = new Map()
   const $ = id => document.getElementById(id)
   const frame = document.querySelector('iframe[name=mandarin-contest]')
@@ -59,9 +59,19 @@ function controls(show) {
   }
   if (frame) {
     const hasMusic = !document.querySelector('#player .player-controls').hidden
+    const yandex = $('player').classList.contains('yandex')
     view.audio = {
       track:hasMusic ? $('track-name').textContent.slice(0,100) : '',
       paused:!$('toggle-music').classList.contains('playing'), background:$('bg-level').value, effects:$('clip-level').value
+    }
+    if (yandex) {
+      const command = view.audio.paused ? 'play' : 'pause'
+      const label = view.audio.paused ? '▶ Включить Яндекс Музыку' : 'Ⅱ Яндекс Музыка · Пауза'
+      action('yandex-' + command, label, () => show.controlMusic(command), 'main')
+    } else if (window.mandarinMusic) {
+      action('yandex-connect','Подключить Яндекс Музыку',() => show.controlMusic('connect'),'main')
+    } else if (!hasMusic) {
+      action('yandex-help','Как подключить Яндекс Музыку?',() => { musicHelp.open = !musicHelp.open },'quiet')
     }
     if (hasMusic) {
       for (const id of ['prev-track','toggle-music','next-track']) handlers.set(id, () => $(id).click())
@@ -130,6 +140,11 @@ function controls(show) {
       if (!doc.querySelector('#error').hidden) view.body = doc.querySelector('#error').textContent
     }
   }
+  if (frame) {
+    const note = window.mandarinMusic ? $('player-feedback').textContent :
+      musicHelp.open ? 'На Mac откройте «Мандарин + Яндекс Музыка» с рабочего стола и отсканируйте QR в этом окне.' : ''
+    if (note) view.body = [note,view.body].filter(Boolean).join('\n\n')
+  }
   const fullscreen = $('fullscreen')
   if (fullscreen) {
     const exit = !!document.fullscreenElement
@@ -171,13 +186,15 @@ export function setupRemote(trigger, show) {
   const code = dialog.querySelector('strong')
   const revoke = dialog.querySelector('.end')
   let paired = false, online = false, timer, sent, lastSlide, revision = 0
+  const musicHelp = {open:false}
 
   function sync(force = false) {
-    const {view,handlers} = controls(show)
+    const {view,handlers} = controls(show,musicHelp)
     const snapshot = JSON.stringify(view)
     if (force || sent !== snapshot) {
       // Changing volume or starting narration must not invalidate a tap on the same slide.
-      const actions = view.actions.filter(a => !['fullscreen','windowed','hide-portrait','show-portrait'].includes(a.id))
+      const actions = view.actions.filter(a => !a.id.startsWith('yandex-') &&
+        !['fullscreen','windowed','hide-portrait','show-portrait'].includes(a.id))
       const slide = JSON.stringify([view.title,view.subtitle,view.body,view.answer,actions])
       if (slide !== lastSlide) revision++
       lastSlide = slide

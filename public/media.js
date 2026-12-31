@@ -133,16 +133,28 @@ el('manage-remote').onclick = () => {
 }
 
 let external = null
+let musicCheck
 el('external-music').addEventListener('transport', event => {
   if (external?.paused === event.detail?.paused) return
+  clearTimeout(musicCheck)
+  el('player-feedback').textContent = ''
   external = event.detail
   if (external) music.pause()
   updatePlayer()
 })
 
-async function controlMusic(command) {
+export async function controlMusic(command) {
+  const feedback = el('player-feedback')
+  clearTimeout(musicCheck)
+  feedback.textContent = command === 'connect' ? 'Подключаем Яндекс Музыку…' : ''
   const ok = await window.mandarinMusic(command).catch(() => false)
-  el('player-feedback').textContent = ok ? '' : 'Проверьте вкладку Яндекс Музыки и вход в аккаунт.'
+  const check = () => { feedback.textContent = 'Проверьте вкладку Яндекс Музыки и вход в аккаунт.' }
+  if (!ok) return check()
+  if (command === 'connect' || command === 'play' || command === 'pause') {
+    musicCheck = setTimeout(() => {
+      if (!external || (command !== 'connect' && external.paused !== (command === 'pause'))) check()
+    }, 5000)
+  }
 }
 
 function updatePlayer() {
