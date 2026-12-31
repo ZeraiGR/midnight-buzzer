@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { connectRest } from './rest.mjs'
 import { connectMixer } from './mixer.mjs'
 import { connectFullscreen } from './fullscreen.mjs'
 import { importHints, importSongVideos } from './import-hints.mjs'
@@ -30,6 +31,9 @@ try {
   if (process.env.MANDARIN_SONGS) {
     const { songs } = await import('../public/rounds.js')
     await importSongVideos(show,showURL,process.env.MANDARIN_SONGS,songs)
+  }
+  if (process.env.MANDARIN_REST) {
+    await connectRest(show,site,process.env.MANDARIN_REST,process.env.MANDARIN_REST_EXTRA)
   }
   await connectFullscreen(context, site)
   const music = musicURL ? await context.newPage() : null

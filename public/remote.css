@@ -50,3 +50,4 @@ form { display:flex; gap:8px }
 .download { display:block; margin-top:1.2em; color:#ffda8f; text-align:center; font-size:.92em }
 #actions [data-id=sleep] { color:#d5ecff; background:#15395a; border-color:#84b1dd66 }
 #actions [data-id=sleep]::before { content:'☾'; margin-right:.45em }
+#actions:has([data-id=wake]) [data-id$="-portrait"] { grid-column:1/-1 }

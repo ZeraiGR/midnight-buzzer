@@ -1,6 +1,7 @@
 import { generations, mainWords, songs } from './rounds.js'
 import { enterContest, leaveRound, silenceClip, playAnswer, showMeme, presenter, setVideoEditor, songNotice, controlMusic } from './media.js'
 import { partyLine } from './lines.js'
+import { restMode, restClock } from './rest.js'
 import { setupRemote } from './screen.js'
 
 // Для другого домена замените адрес игры и задайте PARENT_ORIGIN на сервере.
@@ -20,6 +21,7 @@ function setRest(enabled) {
   }
   rest.hidden = !enabled
   document.body.classList.toggle('resting', enabled)
+  restMode(enabled)
   if (enabled) {
     tick()
     rest.focus({preventScroll:true})
@@ -34,14 +36,7 @@ function tick() {
   const now = new Date()
   const seconds = Math.ceil((new Date(now.getFullYear()+1, 0, 1) - now)/1000)
   const clock = [Math.floor(seconds/3600)%24, Math.floor(seconds/60)%60, seconds%60]
-  if (!rest.hidden) {
-    const date = now.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
-    document.getElementById('rest-date').textContent = '✦  ' + date + '  ✦'
-    document.getElementById('rest-clock').textContent = now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
-    document.getElementById('rest-count').textContent = now.getMonth() === 11 && now.getDate() === 31
-      ? 'До Нового года  ·  ' + clock.map(n => String(n).padStart(2,'0')).join(':')
-      : 'С Новым годом!'
-  }
+  if (!rest.hidden) restClock(now)
   document.querySelector('time').textContent = 'До Нового года ' + Math.floor(seconds/86400) +
     ' дн. ' + clock.map(n => String(n).padStart(2,'0')).join(':')
 }

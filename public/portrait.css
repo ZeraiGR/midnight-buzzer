@@ -32,7 +32,7 @@
 @keyframes golden-frame {
   99% { box-shadow:inset 0 0 0 1px #fff3cc,0 0 .45rem .12rem #ffcf61 }
 }
-#portrait {
+#portrait,#wink {
   width:100%;
   height:100%;
   min-width:0;
@@ -48,3 +48,5 @@
   :root { --frame-gap:8px; --frame-width:clamp(60px,19vw,72px); --frame-bar:calc(var(--frame-width) * 4 / 3 + 16px) }
   .portrait-frame { padding:5px }
 }
+#portrait,#wink { grid-area:1 / 1 }
+#wink { z-index:1; object-position:50% 50% }

@@ -76,7 +76,7 @@ function controls(show, musicHelp) {
       action('yandex-' + command, label, () => show.controlMusic(command), 'main')
     } else if (window.mandarinMusic) {
       action('yandex-connect','Подключить Яндекс Музыку',() => show.controlMusic('connect'),'main')
-    } else if (!hasMusic) {
+    } else if (!hasMusic && !resting) {
       action('yandex-help','Как подключить Яндекс Музыку?',() => { musicHelp.open = !musicHelp.open },'quiet')
     }
     if (hasMusic) {
@@ -92,7 +92,10 @@ function controls(show, musicHelp) {
     if ($('player').open) button($('close-player'), 'close-player', 'Закрыть настройки')
     if (!resting && document.body.dataset.scene !== 'menu') button($('back'), 'menu', 'К конкурсам', 'quiet')
   }
-  if (resting) return {view,handlers}
+  if (resting) {
+    portraitControls(action)
+    return {view,handlers}
+  }
   const voice = $(frame ? 'presenter' : 'voice')
   view.editor = !voice.hidden
   handlers.set('editor', () => setEditor(show, !view.editor))
@@ -164,6 +167,12 @@ function controls(show, musicHelp) {
       if (!!document.fullscreenElement === exit) fullscreen.click()
     },'quiet')
   }
+  portraitControls(action)
+  if (frame) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
+  return {view,handlers}
+}
+
+function portraitControls(action) {
   const portrait = document.querySelector('.portrait-frame')
   if (portrait) {
     const hide = !portrait.hidden
@@ -172,8 +181,6 @@ function controls(show, musicHelp) {
       sessionStorage.setItem('mandarin:hide-portrait', String(hide))
     },'quiet')
   }
-  if (frame) action('sleep','Спящий режим',() => show.setRest(true),'quiet')
-  return {view,handlers}
 }
 
 export function setupRemote(trigger, show) {

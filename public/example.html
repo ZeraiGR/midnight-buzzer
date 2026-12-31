@@ -20,12 +20,20 @@
     <img class="sleigh" src="./sleigh.svg" alt="">
     <canvas id="snow"></canvas>
   </div>
+  <input hidden type="file" id="rest-files" accept="video/mp4" multiple>
   <button id="rest" hidden aria-label="Вернуться к шоу">
-    <span id="rest-date"></span>
+    <span id="rest-date">До Нового года</span>
     <strong id="rest-clock"></strong>
-    <span id="rest-count"></span>
+    <span id="rest-panel">
+      <span id="rest-story">
+        <span id="rest-topic"></span>
+        <span id="rest-fact"></span>
+      </span>
+      <video id="rest-video" playsinline muted disablepictureinpicture hidden></video>
+    </span>
   </button>
   <a class="portrait-frame" href="./credits.html" target="_blank" rel="noopener" aria-label="Владимир Путин. Авторы и лицензии">
+    <video id="wink" playsinline muted disablepictureinpicture hidden></video>
     <img id="portrait" src="./portrait.png" alt="Владимир Путин">
   </a>
   <header>

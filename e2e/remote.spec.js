@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { stubHints, seedVideo } from './hint-player.js'
+import { connectRest } from '../mac/rest.mjs'
+import { copyFile } from 'node:fs/promises'
 import { importSongVideos } from '../mac/import-hints.mjs'
 import { songs } from '../public/rounds.js'
 import { connectFullscreen } from '../mac/fullscreen.mjs'
@@ -217,6 +219,8 @@ test('Standalone quiz accepts a controller through Rules and reconnects the scre
 test('Song video stays private until reveal and survives a break with the remote', async ({page,browser,baseURL}, info) => {
   const folder = await seedVideo(page,baseURL,info)
   await importSongVideos(page,baseURL,folder,songs)
+  await copyFile(folder+'/01.mp4',folder+'/wink.mp4')
+  await connectRest(page,baseURL,folder)
   const phone = await browser.newPage({viewport:{width:360,height:720}})
   await page.goto('/example.html')
   await page.reload()
@@ -229,10 +233,19 @@ test('Song video stays private until reveal and survives a break with the remote
   await expect(movie).not.toHaveAttribute('src',/.+/)
   await phone.click('[data-id=sleep]')
   await expect(page.locator('#rest-clock')).toBeVisible()
+  await expect(page.locator('#rest-fact')).not.toBeEmpty()
+  await expect(page.locator('#rest-video')).toHaveJSProperty('paused',false)
+  await expect(page.locator('#rest-video')).toHaveJSProperty('muted',true)
+  await expect(page.locator('.portrait-frame')).toBeVisible()
+  await phone.click('[data-id=hide-portrait]')
+  await expect(page.locator('.portrait-frame')).toBeHidden()
+  await phone.click('[data-id=show-portrait]')
+  await expect(page.locator('.portrait-frame')).toBeVisible()
   await expect(page.locator('#title')).toBeHidden()
   await expect(phone.locator('[data-id=reveal]')).toHaveCount(0)
   await expect(phone.locator('#speak')).toBeHidden()
   await phone.click('[data-id=wake]')
+  await expect(page.locator('#rest-video')).not.toHaveAttribute('src',/.+/)
   await expect(page.locator('#solution')).toBeHidden()
   await phone.click('[data-id=reveal]')
   await expect(page.locator('#solution')).toHaveText(songs[0].solution)
