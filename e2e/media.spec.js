@@ -31,6 +31,23 @@ async function finish(media) {
 
 test.use({ viewport: { width: 375, height: 720 } })
 
+test('A cancelled play from the previous word cannot stop the next hint', async ({page}) => {
+  await page.goto('/example.html')
+  await page.evaluate(async () => {
+    const { showMeme } = await import('/media.js')
+    const video = document.querySelector('#meme video')
+    const play = video.play.bind(video)
+    let cancel
+    video.play = () => new Promise((resolve,reject) => { cancel = reject })
+    showMeme(14)
+    video.play = play
+    showMeme(15)
+    cancel(new DOMException('Previous clip replaced','AbortError'))
+  })
+  await expect(page.locator('#meme-error')).toBeEmpty()
+  await expect.poll(() => page.locator('#meme video').evaluate(v => v.currentTime)).toBeGreaterThan(0.35)
+})
+
 test('Menu is quiet, local playlist fits a phone and advances without an upload', async ({ page }) => {
   const uploads = []
   page.on('request', request => {

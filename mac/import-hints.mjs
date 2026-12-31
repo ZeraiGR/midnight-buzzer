@@ -2,19 +2,30 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // Use a blank same-origin document served entirely by the launcher.
-// Only explicitly staged, numbered media files enter the show's local store.
 export function importHints(page, site, directory, words) {
-  return importMedia(page, site, directory, words, 'word-hints', 'imported-hints', /^(0[1-9]|1[0-4])\.(mp4|webm|jpg|png)$/)
+  return importMedia(page, site, directory, 'word-hints', 'imported-hints', file => {
+    const match = /^(.+)\.(mp4|webm|jpg|png)$/.exec(file.normalize())
+    if (!match) return
+    const name = match[1]
+    if (/^(0[1-9]|1[0-4])$/.test(name)) return words[Number(name)-1]
+    return words.find(word => word.normalize() === name)
+  })
 }
 
 export function importSongVideos(page, site, directory, songs) {
-  return importMedia(page, site, directory, songs.map(song => song.solution), 'song-videos', 'imported-videos', /^0[1-8]\.mp4$/)
+  return importMedia(page, site, directory, 'song-videos', 'imported-videos', file => {
+    if (/^0[1-8]\.mp4$/.test(file)) return songs[Number(file[1])-1]?.solution
+  })
 }
 
-async function importMedia(page, site, directory, names, key, stamps, pattern) {
-  const files = (await readdir(directory,{withFileTypes:true}))
-    .filter(entry => entry.isFile() && pattern.test(entry.name))
-    .map(entry => entry.name).sort()
+async function importMedia(page, site, directory, key, stamps, nameForFile) {
+  const entries = await readdir(directory,{withFileTypes:true})
+  const byName = new Map()
+  for (const file of entries.filter(entry => entry.isFile()).map(entry => entry.name).sort()) {
+    const name = nameForFile(file)
+    if (name) byName.set(name,file)
+  }
+  const files = [...byName.values()]
   if (!files.length) return
   const url = new URL('/local-hint-import',site).href
   await page.route(url,route => route.fulfill({contentType:'text/html',body:'<input type="file" multiple>'}),{times:1})
@@ -35,8 +46,8 @@ async function importMedia(page, site, directory, names, key, stamps, pattern) {
         const copies = new Map(hints.result)
         const seen = new Map(imports.result)
         let changed = false
-        for (const file of node.files) {
-          const word = names[Number(file.name.slice(0,2))-1]
+        for (const [index,file] of Array.from(node.files).entries()) {
+          const word = names[index]
           const stamp = [file.name,file.size,file.lastModified].join('/')
           if (!word || seen.get(word) === stamp) continue
           copies.set(word,file)
@@ -52,5 +63,5 @@ async function importMedia(page, site, directory, names, key, stamps, pattern) {
       tx.onabort = () => reject(tx.error)
       db.close()
     }
-  }),{names,key,stamps})
+  }),{names:[...byName.keys()],key,stamps})
 }

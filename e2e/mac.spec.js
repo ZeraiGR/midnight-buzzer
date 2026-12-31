@@ -1,7 +1,29 @@
 import { expect, test } from '@playwright/test'
+import { copyFile } from 'node:fs/promises'
 import { connectMixer } from '../mac/mixer.mjs'
 import { stubHints, seedVideo } from './hint-player.js'
 import { importHints } from '../mac/import-hints.mjs'
+
+test('Named bonus clips follow the word across rounds, including macOS decomposed names', async ({page,baseURL}, info) => {
+  const folder = await seedVideo(page,baseURL,info)
+  for (const name of ['Прайм','Сигма','Другое','16']) {
+    await copyFile(folder+'/01.mp4',folder+'/'+name.normalize('NFD')+'.mp4')
+  }
+  const words = ['Краш','Прайм','Сигма',...Array(13).fill('Лишнее')]
+  await importHints(page,baseURL,folder,words)
+  await importHints(page,baseURL,folder,['Краш','Сигма','Прайм'])
+  const clips = await page.evaluate(async () => {
+    const db = await new Promise(resolve => {
+      const req = indexedDB.open('mandarin-player')
+      req.onsuccess = () => resolve(req.result)
+    })
+    const req = db.transaction('music').objectStore('music').get('word-hints')
+    return new Promise(resolve => {
+      req.onsuccess = () => resolve(Object.fromEntries(req.result.map(([word,file]) => [word,file.name.normalize()])))
+    })
+  })
+  expect(clips).toEqual({Краш:'01.mp4',Прайм:'Прайм.mp4',Сигма:'Сигма.mp4'})
+})
 
 test('Desktop imports an MP4 for a word without a network player and remembers reset', async ({page,baseURL}, info) => {
   const requests = []

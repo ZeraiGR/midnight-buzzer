@@ -63,6 +63,7 @@ const video = el('meme').querySelector('video')
 let context, bed, duck, clips
 let queue = [], position = 0, musicUrl
 let active, pending, selected
+let playRequest = 0
 const inputs = new WeakMap()
 const replacements = new Map()
 el('external-music').hidden = !window.mandarinMix
@@ -368,6 +369,8 @@ export function playClip(source, start, failed) {
     })
   }
   const level = inputs.get(source)
+  // Consecutive words reuse the same video element. An older play() can still reject.
+  const request = ++playRequest
   active = source
   const wait = music.paused && !window.mandarinMix ? 0 : 550
   mixBackground(true, wait / 1000)
@@ -377,12 +380,12 @@ export function playClip(source, start, failed) {
     if (active !== source) return
     source.currentTime = start
     source.play().then(() => {
-      if (active === source) {
+      if (active === source && request === playRequest) {
         fade(level, 1, 0.18)
         if (source instanceof HTMLVideoElement) source.classList.add('visible')
       }
     }).catch(() => {
-      if (active !== source) return
+      if (active !== source || request !== playRequest) return
       finishClip(source)
       failed()
     })
